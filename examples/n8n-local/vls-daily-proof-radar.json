@@ -1,0 +1,281 @@
+{
+  "name": "VLS Daily Proof Radar (Local Approval Queue)",
+  "nodes": [
+    {
+      "name": "Every six hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21000",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Fixed status checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        245,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21001",
+      "parameters": {
+        "jsCode": "const vendors=[[\"OpenAI\",\"status.openai.com\"],[\"Claude\",\"status.claude.com\"],[\"ElevenLabs\",\"status.elevenlabs.io\"],[\"AssemblyAI\",\"status.assemblyai.com\"],[\"Perplexity\",\"status.perplexity.com\"],[\"Cerebras\",\"status.cerebras.ai\"],[\"Pinecone\",\"status.pinecone.io\"],[\"Deepgram\",\"status.deepgram.com\"],[\"Fireworks AI\",\"status.fireworks.ai\"],[\"GroqCloud\",\"groqstatus.com\"]];\nreturn vendors.map(([provider,host])=>{const target='https://'+host+'/api/v2/status.json';return {json:{provider,target,request:{phase:'final',target_url:target,checks:[{type:'url_status',expected:200},{type:'json_path_equals',target:'/status/indicator',expected:'none'}]}}};});"
+      }
+    },
+    {
+      "name": "Verify public status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        490,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21002",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.creatordeskai.com/v1/verify-live-state",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Redact and filter anomalies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        735,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21003",
+      "parameters": {
+        "jsCode": "const original=$('Fixed status checks').all();\nconst statuses=['PASS','FAIL','HALT_AND_RECHECK'];\nreturn $input.all().flatMap((item,index)=>{\n const row=item.json; const linked=item.pairedItem?.item;\n const src=original[Number.isInteger(linked)?linked:index]?.json;\n if(!src)return [];\n const x=row.body??row.data;\n const now=Date.now(), t=typeof x?.checked_at_utc==='string'?Date.parse(x.checked_at_utc):NaN;\n let verdict='HALT_AND_RECHECK', diagnostic='Verifier response unavailable or invalid';\n let resolved_status=null, observed_at=null;\n if(row.statusCode===402)diagnostic='Free quota unavailable; no payment requested or attempted';\n else if(row.statusCode===200 && !row.error && x?.target_url===src.target && x.phase==='final' && statuses.includes(x?.verdict)) {\n   const results=x.check_results;\n   if(!Number.isFinite(t)||now-t>120000||t-now>5000)diagnostic='Verifier observation was stale or had an invalid timestamp';\n   else if(!Array.isArray(results)||results.length!==2||!results.every((r,i)=>r?.index===i&&r?.type===['url_status','json_path_equals'][i]&&['PASS','FAIL','UNOBSERVED'].includes(r?.status)))diagnostic='Required assertion results were incomplete';\n   else if(x.verdict==='PASS'&&x.resolved_status===200&&results.every(r=>r.status==='PASS')&&x.drift_detected!==true)return [];\n   else {\n     resolved_status=Number.isInteger(x.resolved_status)?x.resolved_status:null;\n     observed_at=new Date(t).toISOString();\n     if(results.some(r=>r.status==='FAIL')&&x.verdict==='FAIL'){verdict='FAIL';diagnostic=resolved_status===200?'Status JSON no longer matches the expected all-operational indicator despite HTTP 200':'Public status endpoint did not return the expected HTTP 200';}\n     else if(x.drift_detected===true)diagnostic='Verifier signaled a change in comparable evidence';\n     else diagnostic='Verifier could not confirm the expected public status';\n   }\n }\n const facts={provider:src.provider,public_status_url:src.target,verdict,resolved_status,observed_at,diagnostic};\n const ollama_request={model:'qwen2.5:3b',stream:false,format:{type:'object',properties:{s:{type:'array',minItems:3,maxItems:3,items:{type:'string'}}},required:['s']},options:{num_predict:160,temperature:0.2},prompt:'Draft three short technical sentences for private review using only these verified facts. A failed or stale status-page check is not proof of an outage. Do not infer causes, praise our product, or include URLs. Return three strings in s. Facts: '+JSON.stringify(facts)};\n return [{json:{facts,ollama_request},pairedItem:{item:index}}];\n});"
+      }
+    },
+    {
+      "name": "Draft locally with Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21004",
+      "parameters": {
+        "method": "POST",
+        "url": "http://docker.internal:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.ollama_request) }}",
+        "options": {
+          "timeout": 65000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Make review queue file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1225,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21005",
+      "parameters": {
+        "jsCode": "const original=$('Redact and filter anomalies').all(); const rows=$input.all();\nconst entries=original.map((item,i)=>{\n const d=item.json.facts; const result=rows[i]?.json;\n let draft=null, draftSource='deterministic_fallback';\n if(result?.statusCode===200&&!result.error)try{\n   const arr=JSON.parse((result.body??result.data)?.response??'').s;\n   if(Array.isArray(arr)&&arr.length===3&&arr.every(s=>typeof s==='string'&&s.trim().length>0&&s.length<=280&&!/[\\x00-\\x1f\\x7f]|https?:|vls_|Bearer\\s/i.test(s))){draft=arr.map(s=>s.trim().replace(/[.!?]+$/,'')+'.').join(' ');draftSource='ollama_unverified';}\n }catch{}\n if(!draft)draft=d.provider+' public status check flagged a result for review. '+d.diagnostic+'. This observation does not confirm an outage.';\n return {...d,approval_status:'PENDING_REVIEW',draft_source:draftSource,draft};\n});\nif(!entries.length)return [];\nconst id=String($execution.id).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80);\nconst file='vls-radar-'+Date.now()+'-'+id+'.json';\nconst payload=JSON.stringify({schema_version:1,generated_at:new Date().toISOString(),approval_required:true,entries},null,2);\nconst data={data:Buffer.from(payload,'utf8').toString('base64'),mimeType:'application/json',fileName:file,fileExtension:'json'};\nreturn [{json:{path:'/files/'+file},binary:{data}}];"
+      }
+    },
+    {
+      "name": "Save local approval queue",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1470,
+        270
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21006",
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.path }}",
+        "dataPropertyName": "data",
+        "options": {
+          "append": false
+        }
+      }
+    },
+    {
+      "name": "Setup and limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21007",
+      "parameters": {
+        "content": "## VLS Daily Proof Radar (local, review only)\n1. In Verify public status, select a local Header Auth credential named Authorization with value Bearer plus your GitHub-minted free developer key. Do not add any payment or skip-trial headers. 40 checks/day before manual or other usage.\n2. Pull qwen2.5:3b in Ollama. The HTTP node defaults to http://docker.internal:11434; change to http://host.docker.internal:11434 (Docker Desktop/host-gateway) or http://ollama:11434 (same Compose network). Never set a public URL.\n3. Configure a writable bind mount at /files and allow that path in N8N_RESTRICT_FILE_ACCESS_TO. Import stays inactive; enable after a local run. Normal runs produce no file unless a check fails or evidence is unconfirmed. A 200 alone does not indicate healthy status. Public vendor summary flags are not proof of specific incidents; never publish without checking first. No publishing node, payment, or external Ollama call is included.",
+        "width": 980,
+        "height": 355
+      }
+    },
+    {
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        490
+      ],
+      "id": "bd0eb979-930f-4544-967e-3768abb21008"
+    }
+  ],
+  "connections": {
+    "Every six hours": {
+      "main": [
+        [
+          {
+            "node": "Fixed status checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fixed status checks": {
+      "main": [
+        [
+          {
+            "node": "Verify public status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify public status": {
+      "main": [
+        [
+          {
+            "node": "Redact and filter anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redact and filter anomalies": {
+      "main": [
+        [
+          {
+            "node": "Draft locally with Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft locally with Ollama": {
+      "main": [
+        [
+          {
+            "node": "Make review queue file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make review queue file": {
+      "main": [
+        [
+          {
+            "node": "Save local approval queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Fixed status checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "executionTimeout": 1000,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": []
+}

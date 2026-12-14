@@ -1,0 +1,33 @@
+name: Test Verify Live State action
+on:
+  push:
+    paths: [action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, .github/workflows/test-action.yml]
+  pull_request:
+    paths: [action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, .github/workflows/test-action.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Unit tests
+        run: node --test tests/action-gate.test.mjs
+      - name: Live check
+        id: verify
+        uses: ./
+        with:
+          target_url: https://example.com/
+          preset: http_healthy
+      - name: Assert PASS
+        env:
+          VERDICT: ${{ steps.verify.outputs.verdict }}
+          RECEIPT_ID: ${{ steps.verify.outputs.receipt_id }}
+        run: |
+          test "$VERDICT" = PASS
+          [[ "$RECEIPT_ID" =~ ^vls_[a-f0-9]{32}$ ]]

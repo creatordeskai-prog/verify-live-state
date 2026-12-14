@@ -1,0 +1,47 @@
+name: Verify Live State
+description: Verify a public HTTPS target before completing a deployment.
+inputs:
+  target_url:
+    description: Public HTTPS URL
+    required: true
+  preset:
+    description: Verification preset
+    default: http_healthy
+  checks_json:
+    description: Optional JSON check array
+    default: ''
+  phase:
+    description: Verification phase
+    default: final
+  api_key:
+    description: Optional vls_ developer key
+    default: ''
+  fail_on_halt:
+    description: Fail on HALT_AND_RECHECK
+    default: 'true'
+outputs:
+  verdict:
+    description: PASS, FAIL, or HALT_AND_RECHECK
+    value: ${{ steps.verify.outputs.verdict }}
+  receipt_id:
+    description: Receipt identifier
+    value: ${{ steps.verify.outputs.receipt_id }}
+  receipt_url:
+    description: Private receipt URL
+    value: ${{ steps.verify.outputs.receipt_url }}
+  canonical_sha256:
+    description: Canonical digest for valid JSON responses
+    value: ${{ steps.verify.outputs.canonical_sha256 }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        VLS_TARGET_URL: ${{ inputs.target_url }}
+        VLS_PRESET: ${{ inputs.preset }}
+        VLS_CHECKS_JSON: ${{ inputs.checks_json }}
+        VLS_PHASE: ${{ inputs.phase }}
+        VLS_API_KEY: ${{ inputs.api_key }}
+        VLS_FAIL_ON_HALT: ${{ inputs.fail_on_halt }}
+      run: node "${{ github.action_path }}/scripts/action-gate.mjs"

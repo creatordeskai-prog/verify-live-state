@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "product": "Verify Live State",
+  "published_by": "Creator Desk AI",
+  "record_type": "maintainer_evidence_summary",
+  "checks_reproduced_on": "2026-12-15",
+  "discovery": {
+    "mcp_url": "https://creatordeskai.com/mcp",
+    "tool": "verify_live_state"
+  },
+  "free_reproduction": {
+    "method": "POST",
+    "url": "https://api.creatordeskai.com/v1/verify-live-state",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "payment_signature_required": false,
+    "cases": [
+      {
+        "input": {
+          "target_url": "https://example.com/",
+          "preset": "http_healthy",
+          "checks": [
+            {
+              "type": "output_contains",
+              "expected": "Example Domain"
+            }
+          ]
+        },
+        "observed": {
+          "api_http_status": 200,
+          "target_http_status": 200,
+          "verdict": "PASS"
+        }
+      },
+      {
+        "input": {
+          "target_url": "https://example.com/",
+          "preset": "http_healthy",
+          "checks": [
+            {
+              "type": "output_contains",
+              "expected": "VLS_EXAMPLE_RELEASE_MARKER_7B4F9"
+            }
+          ]
+        },
+        "observed": {
+          "api_http_status": 200,
+          "target_http_status": 200,
+          "verdict": "FAIL"
+        }
+      }
+    ]
+  },
+  "unsigned_quote": {
+    "method": "POST",
+    "route": "https://api.creatordeskai.com/x402/verify-live-state",
+    "input": {
+      "target_url": "https://example.com/",
+      "preset": "http_healthy"
+    },
+    "observed_http_status": 402,
+    "protocol": "x402",
+    "scheme": "exact",
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "amount_atomic": "5000",
+    "amount_usdc": "0.005",
+    "is_settlement": false
+  },
+  "historical_qa": {
+    "classification": "SELF_TEST_NOT_SALE",
+    "method": "POST",
+    "route": "https://api.creatordeskai.com/x402/verify-live-state",
+    "response": {
+      "http_status": 200,
+      "observed_at": "2026-12-14T15:57:41.098Z",
+      "source": "production request log",
+      "application_verdict": "not_published"
+    },
+    "settlement": {
+      "transaction_hash": "0x0d6e9fd8f72c6c88338f60bf45ab78e05f0ad701f048e29c6765806d47d4bef1",
+      "explorer_url": "https://basescan.org/tx/0x0d6e9fd8f72c6c88338f60bf45ab78e05f0ad701f048e29c6765806d47d4bef1",
+      "chain": "eip155:8453",
+      "block": 70367425,
+      "block_time_utc": "2026-12-14T15:57:40Z",
+      "transaction_status": "success",
+      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "asset_symbol": "USDC",
+      "amount_atomic": "5000",
+      "amount_usdc": "0.005",
+      "from": "0x0a8d09717be818a567c34a957f9af1c89dda4a10",
+      "to": "0x1a734594f11a38745e79666489a5d050ce2276a1",
+      "verified_via": "Base transaction receipt and native USDC Transfer event, checked through two public RPC providers"
+    },
+    "attribution": {
+      "method": "maintainer_correlation",
+      "basis": "The paid-only route returned HTTP 200 about one second after the only matching transfer into the payee during the inspected block window. The paid-only handler requires confirmed settlement before returning HTTP 200. The public Verify Live State counter reported one settlement when inspected.",
+      "limits": "The blockchain verifies funds moved, not which HTTP route was called. The route link is a correlation from production timing, chain evidence, and handler behavior, not a publicly verifiable signature binding the transaction to the HTTP response. The original response and payment headers are not published."
+    }
+  },
+  "limits": [
+    "This documents QA, not customer activity or sales.",
+    "The two free test outcomes are separate from the historical paid response.",
+    "No private verification receipts, payment authorizations, secrets, or customer data are included."
+  ]
+}

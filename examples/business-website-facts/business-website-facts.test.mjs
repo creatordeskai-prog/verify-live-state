@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspect, endpoint } from './business-website-facts.mjs';
+import { inspect, endpoint, sample, sampleEndpoint } from './business-website-facts.mjs';
 
 const target = 'https://example.com/';
 const json = (payload, type = 'application/json') => new Response(JSON.stringify(payload), {headers:{'content-type':type}});
@@ -44,4 +44,18 @@ test('unknown fields, wrong source, network, 422, and non-JSON are not presented
     [async()=>json({homepage:target},'text/plain'),'INVALID_AUDIT_RESPONSE'],
     [async()=>json({homepage:target,title:'x'.repeat(70000)}),'INVALID_AUDIT_RESPONSE'],
   ]) assert.equal((await inspect(target,fn)).reason,reason);
+});
+
+test('static sample uses only unsigned GET and is never marked a live observation', async () => {
+  const result = await sample(async (url, options) => {
+    assert.equal(url,sampleEndpoint);
+    assert.equal(options.method,'GET');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.headers,undefined);
+    return json({sample:true,result:{homepage:target,mobileViewport:'width=device-width'}});
+  });
+  assert.equal(result.verdict,'SAMPLE');
+  assert.equal(result.liveTargetFetched,false);
+  assert.equal(result.facts.mobileViewport,'observed');
+  assert.equal((await sample(async()=>json({sample:false,result:{homepage:target}}))).verdict,'UNOBSERVED');
 });

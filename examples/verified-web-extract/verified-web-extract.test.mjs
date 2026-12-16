@@ -5,6 +5,8 @@ const endpoint='https://api.creatordeskai.com/v1/utility/web-to-markdown';
 let n=0;
 function test(name, fn) { return Promise.resolve().then(fn).then(()=>{n++; console.log('PASS '+name);}); }
 const run=[
+  ['coordinated sale/discounted scope keeps entire defect exception',()=>{const p='Sale or discounted items cannot be returned unless they arrived defective or damaged.';assert.deepEqual(extractEvidence(p),{verdict:'qualified_policy',reason:'source_states_conditions',evidence:[{quote:p}]});}],
+  ['coordinated scope does not make discounted-only rule apply to all sales',()=>assert.equal(extractEvidence('Discounted items are final sale unless damaged.').verdict,'not_confirmed')],
   ['sale vs final sale stays separate',()=>{const sale='Sale items may be returned for store credit only.', final='Final sale items cannot be returned.';assert.deepEqual(extractEvidence(sale+'\n\n'+final),{verdict:'qualified_policy',reason:'source_states_conditions',evidence:[{quote:sale},{quote:final}]});}],
   ['disjoint regions retained verbatim',()=>{const a='US customers: Sale items cannot be returned.',b='Canadian customers: Sale items may be returned for store credit.';assert.deepEqual(extractEvidence(a+'\n\n'+b).evidence,[{quote:a},{quote:b}]);}],
   ['store credit and size exchange do not imply refund',()=>{const p='Sale items can be returned for size exchange or store credit only.';assert.deepEqual(extractEvidence(p).evidence,[{quote:p}]);assert.equal(extractEvidence(p).verdict,'qualified_policy');}],

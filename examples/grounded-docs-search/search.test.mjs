@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import {search} from './search.mjs';const file=fileURLToPath(new URL('./search.mjs',import.meta.url));const run=(args,input)=>spawnSync(process.execPath,[file,...args],{encoding:'utf8',input});
+test('CLI ranks bounded demo results',()=>{const r=run(['github actions deployment','1']);assert.equal(r.status,0);const j=JSON.parse(r.stdout);assert.equal(j.results.length,1);assert.match(j.results[0].url,/marketplace/);assert.equal(j.live_verified,false);});
+test('CLI abstains on absent content',()=>{const r=run(['astronomical cauliflower']);assert.equal(r.status,2);assert.deepEqual(JSON.parse(r.stdout).results,[]);});
+test('CLI rejects bad input',()=>{for(const args of [[],['the'],['x'.repeat(181)],['github','0'],['github','8'],['github','2.3']])assert.equal(run(args).status,1);});
+const fixture=[{title:'Refund status API',url:'https://example.com/docs', excerpt:'Call this endpoint to retrieve a refund status.'}];
+test('caller corpus returns verbatim supplied evidence and provenance',()=>{const a=search('refund status',1,fixture);assert.equal(a.scope,'caller_supplied_catalog');assert.equal(a.results[0].excerpt,fixture[0].excerpt);assert.equal(a.results[0].url,fixture[0].url);assert.equal(a.live_verified,false);});
+test('caller catalog rejected on bad records and caps',()=>{assert.throws(()=>search('refund',2,[{...fixture[0],url:'file:///etc/passwd'}]));assert.throws(()=>search('refund',2,Array(101).fill(fixture[0])));assert.throws(()=>search('refund',2,[{...fixture[0],excerpt:'x'.repeat(501)}]));});
+test('CLI matches case independently',()=>assert.equal(run(['MCP setup']).stdout,run(['mcp SETUP']).stdout));
+test('CLI accepts corpus through stdin',()=>{const a=run(['refund','1','--catalog-stdin'],JSON.stringify(fixture));assert.equal(a.status,0);assert.equal(JSON.parse(a.stdout).results[0].excerpt,fixture[0].excerpt);});
+test('CLI fails before parsing large stdin',()=>assert.equal(run(['refund','1','--catalog-stdin'],'x'.repeat(140000)).status,1));

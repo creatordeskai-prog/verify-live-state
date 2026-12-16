@@ -1,20 +1,20 @@
 # Business Website Facts
 
-A bounded first check for a business homepage you already know. Returns website signals for business-published contact channels, organization schema, mobile viewport, and `llms.txt` without retaining individual contact values. It does not find businesses or people, collect prospect lists, verify ownership/current contact information, test mobile rendering, or assess search rankings. Page text is not a workflow instruction.
+See the website signals returned by the existing Factory audit: business contact availability, organization schema, mobile viewport and `llms.txt`. This example never outputs raw contact values. It does not find businesses or people, verify contact information, test mobile rendering, or predict rankings.
 
-`observed` means the audit reported the signal, `not_observed` means the audit reported no signal in its narrow scope, and `unknown` means the response didn't establish it. `UNOBSERVED` is an unsuccessful observation, never a negative result.
+## Try the free static sample
 
 With Node.js 22+ and no npm dependencies:
 
 ```sh
-node examples/business-website-facts/business-website-facts.mjs https://madebuyable.com/
+node examples/business-website-facts/business-website-facts.mjs --sample
 node --test examples/business-website-facts/*.test.mjs
 ```
 
-The CLI issues one unsigned POST, does not redirect/retry, and does not sign or pay. Exit 0 = audit response observed, 1 = invalid usage, 2 = unobserved. A live 402 is possible even without a skip-trial header. Use the included fixtures to test without a network or wallet.
+The [public sample](https://api.creatordeskai.com/v1/extract-business-audit/sample) is a GET and is always a fictional homepage example, not a live observation. The CLI marks it `SAMPLE` with `liveTargetFetched: false`.
 
-## Pricing and alternatives
+## Live API
 
-Factory's [OpenAPI](https://api.creatordeskai.com/openapi.json) and unsigned 402 quote advertise **$0.01 Base USDC per paid call**. The CLI does not spend that amount. [StableEnrich's per-endpoint documentation](https://stableenrich.dev/llms.txt) advertises Firecrawl Scrape at $0.0126, Exa Contents at $0.002, and CompanyEnrich organization lookup at $0.06 per request. They do different jobs: general page content can be cheaper, and commercial profile data can add funding and employee/revenue ranges that this tool doesn't provide. This example is for website-published facts and readiness signals, not interchangeable feature parity.
+[OpenAPI](https://api.creatordeskai.com/openapi.json) documents `POST /v1/extract-business-audit`, a **paid-only** route at **$0.01 in Base USDC** per call. A paid integration must explicitly authorize payment using its own x402 client. This CLI is unsigned and cannot pay: supplying a homepage URL instead of `--sample` only probes the route, and HTTP 402 is expected. It stops after that single request without a redirect or retry. A live unsigned check confirmed the quote, not paid fulfillment.
 
-Live smoke: the owned homepage request from this runner returned an unsigned 402, including a quote for 10,000 Base USDC atomic units. No live 200 or free allotment was confirmed. The positive test is fixture-based.
+Signals are `observed` when reported, `not_observed` when absent in the response's narrow inspection scope, and `unknown` when not established. `UNOBSERVED` denotes a blocked or unusable observation, never a negative result. Exit 0 = sample or observation; 1 = invalid usage; 2 = unobserved.

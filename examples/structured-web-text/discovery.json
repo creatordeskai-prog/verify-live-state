@@ -1,0 +1,21 @@
+{
+  "tool_id": "structured_web_text",
+  "status": "pilot_not_listed",
+  "composition": {
+    "fetch": "POST https://api.creatordeskai.com/v1/utility/web-to-markdown",
+    "transform": "node structure.mjs"
+  },
+  "input": {
+    "url": "https://example.com/"
+  },
+  "observed_factory_quote": {
+    "network": "eip155:8453",
+    "asset": "USDC",
+    "atomic_amount": "10000",
+    "usd_equivalent": 0.01,
+    "observed_on": "2026-12-16",
+    "settlement": false
+  },
+  "verification": "local digest over supplied Markdown, not independent or signed",
+  "scope": "static public HTTPS; no screenshot, JavaScript renderer, or proxy"
+}

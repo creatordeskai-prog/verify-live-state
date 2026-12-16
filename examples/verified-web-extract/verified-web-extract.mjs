@@ -22,6 +22,44 @@ export function validateUrl(value) {
   return u.href;
 }
 
+const outcome = /\b(?:return(?:ed|s)?|refund(?:ed|s)?|exchang(?:e|ed|es)|store credit|final sale)\b/i;
+const context = /\b(?:unless|only|provided|if|except(?:ions?)?|subject to|conditions?|appl(?:y|ies)|in.store|online|us customers|u\.s\. customers|faulty|consumer rights|store credit|exchange|full.price|within)\b/i;
+const denies = /\b(?:cannot|can not|may not|not eligible|non.returnable|no returns|are final sale)\b/i;
+const allows = /\b(?:can|may|eligible (?:for|to)|accept(?:ed)?)\b[^.!?]{0,60}\b(?:return(?:ed|s)?|refund(?:ed|s)?|exchang(?:e|ed|es)|store credit)\b/i;
+
+function qualified(paragraphs) {
+  const indexed = paragraphs.flatMap((quote, index) => topic.test(quote) && outcome.test(quote) ? [{quote,index}] : []);
+  if (!indexed.length || !indexed.some(x => context.test(x.quote))) return null;
+  // The core finding must explicitly cover sale items, not just final sale, and state an outcome.
+  const core = indexed.filter(({quote}) =>
+    /\b(?:sale items|items (?:marked|listed) as sale|items (?:on|marked) sale)\b/i.test(quote) &&
+    !/^\s*(?:if you purchase an item marked as )?final sale\b/i.test(quote) &&
+    !/\b(?:final sale items|items marked as final sale)\b/i.test(quote.split(/[.:!?]/)[0]) &&
+    (denies.test(quote) || allows.test(quote)));
+  if (!core.length) return null;
+  const normalizeScope = s => {
+    const r = /\b(?:(?:u\.?s\.?|united states|canadian|australian|uk) customers)\b/i.exec(s)?.[0].toLowerCase().replace(/\./g, '') ?? 'unspecified';
+    return r; // Do not assume online/in-store creates disjoint populations.
+  };
+  for (let i=0;i<core.length;i++) for (let j=i+1;j<core.length;j++) {
+    const a=core[i].quote,b=core[j].quote,sa=normalizeScope(a),sb=normalizeScope(b);
+    if ((sa===sb || sa==='unspecified' || sb==='unspecified') && denies.test(a)!==denies.test(b)) return null;
+  }
+  if (core.some(({quote})=>denies.test(quote)&&allows.test(quote)&&quote.split(/[.!?]\s+/).length>1)) return null;
+  const keep = new Set(indexed.map(x=>x.index));
+  for (const {index} of indexed) for (const neighbor of [index-1,index+1]) {
+    const p = paragraphs[neighbor];
+    if (p && /^(?:however|except|unless|for\b|note\b|this\b|these\b|terms\b|additional\b|store credit\b|refunds?\b|exchanges?\b)/i.test(p) && context.test(p)) keep.add(neighbor);
+  }
+  // An omitted caveat elsewhere could change the answer. Reject rather than quote selectively.
+  if (paragraphs.some((p,i)=>!keep.has(i)&&context.test(p)&&outcome.test(p))) return null;
+  const quotes = [...keep].sort((a,b)=>a-b).map(i=>paragraphs[i]);
+  if (quotes.length > 3 || quotes.reduce((n,p)=>n+p.split(/\s+/).length,0)>25 ||
+      quotes.some(p=>p.length>240 || /\]\(|https?:\/\//i.test(p) || /[\x00-\x1f#<>]/.test(p) ||
+        /^(?:- |\* |\d+\. )/.test(p) || !/[.!?]$/.test(p) || /\?$/.test(p))) return null;
+  return {verdict:'qualified_policy',reason:'source_states_conditions',evidence:quotes.map(quote=>({quote}))};
+}
+
 export function extractEvidence(markdown) {
   if (typeof markdown !== 'string' || Buffer.byteLength(markdown) > 1024 * 1024) {
     return { verdict: 'not_confirmed', reason: 'unsupported_source_text', evidence: [] };
@@ -35,7 +73,7 @@ export function extractEvidence(markdown) {
   const sale = matches.filter(x => x.key === 'sale' && x.verdict);
   if (new Set(sale.map(x => x.verdict)).size > 1) return { verdict:'not_confirmed',reason:'conflicting_policy',evidence:[] };
   const qualifier = paragraphs.some(p => !candidates.includes(p) && /\b(?:unless|exceptions?|except(?:ionally)?|exclusions?|special conditions)\b/i.test(p));
-  if (qualifier || candidates.length !== 1 || sale.length !== 1) return { verdict:'not_confirmed',reason:candidates.length ? 'ambiguous_or_unsupported_policy' : 'no_explicit_sale_item_policy',evidence:[] };
+  if (qualifier || candidates.length !== 1 || sale.length !== 1) return qualified(paragraphs) ?? { verdict:'not_confirmed',reason:candidates.length ? 'ambiguous_or_unsupported_policy' : 'no_explicit_sale_item_policy',evidence:[] };
   return { verdict:sale[0].verdict, reason:'explicit_sale_item_statement', evidence:[{quote:sale[0].quote}] };
 }
 

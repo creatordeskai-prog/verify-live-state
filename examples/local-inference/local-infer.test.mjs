@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { infer,origin,model } from './local-infer.mjs';
+const good={model,done:true,done_reason:'stop',eval_count:3,response:'A local reply'};
+const res=(obj,status=200)=>new Response(JSON.stringify(obj),{status});
+test('one fixed loopback POST, output only, no cloud route or credentials',async()=>{let calls=0;const out=await infer('Summarize this',{maxTokens:8,fetcher:async(u,init)=>{calls++;assert.equal(u,origin+'/api/generate');assert.equal(init.method,'POST');assert.equal(init.redirect,'error');assert.deepEqual(Object.keys(init.headers),['content-type']);const b=JSON.parse(init.body);assert.equal(b.options.num_predict,8);assert.equal(b.options.num_ctx,8192);assert.equal(b.stream,false);return res({...good,context:[1],thinking:'excluded'});}});assert.equal(calls,1);assert.deepEqual(out,{model,text:'A local reply',output_tokens:3,finish_reason:'stop',billing:'local_no_provider_fee'});});
+test('caps enforced before network',async()=>{const f=()=>assert.fail();for(const p of ['', 'a'.repeat(8193), 27])await assert.rejects(infer(p,{fetcher:f}),/invalid_prompt/);await assert.rejects(infer('a',{maxTokens:257,fetcher:f}),/invalid_token_cap/);});
+test('a 402 or upstream error stops, no retry or payment',async()=>{for(const status of [402,503]){let n=0;await assert.rejects(infer('a',{fetcher:()=>{n++;return res({},status)}}),/local_inference_unavailable/);assert.equal(n,1);}});
+test('incomplete, wrong model and over-budget outputs fail',async()=>{for(const patch of [{done:false},{eval_count:129},{model:'cloud'},{done_reason:'load'},{response:''}])await assert.rejects(infer('a',{fetcher:()=>res({...good,...patch})}),/invalid_local_response/);});
+test('oversized response fails',async()=>{await assert.rejects(infer('a',{fetcher:()=>res({...good,response:'a'.repeat(65537)})}),/oversized_response/);});
+test('deadline signal aborts',async()=>{const hold=setInterval(()=>{},100);try{await assert.rejects(infer('a',{timeoutMs:10,fetcher:(_,i)=>new Promise((_,reject)=>i.signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}))}),/aborted/);}finally{clearInterval(hold);}});

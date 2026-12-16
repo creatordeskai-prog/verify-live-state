@@ -33,8 +33,8 @@ const list = (value) => Array.isArray(value) && value.every((item) => typeof ite
 
 function signals(data) {
   return {
-    businessEmailSignal: list(data.publishedContact?.emails),
-    businessPhoneSignal: list(data.publishedContact?.phones),
+    businessEmailSignal: list(data.publishedContact?.email),
+    businessPhoneSignal: list(data.publishedContact?.phone),
     organizationSchema: list(data.organizationSchemaTypes),
     mobileViewport: scalar(data.mobileViewport),
     llmsTxt: data.llmsTxt?.status === 'present' ? 'observed' :

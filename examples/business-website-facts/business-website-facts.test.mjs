@@ -11,7 +11,7 @@ test('observed fields are projected to signals; no contact values or raw page te
     assert.equal(options.redirect, 'error');
     assert.deepEqual(options.headers, {'content-type':'application/json'});
     assert.deepEqual(JSON.parse(options.body), {url:target});
-    return json({homepage:target, publishedContact:{emails:['private-looking@example.com'],phones:[]},
+    return json({homepage:target, publishedContact:{email:['private-looking@example.com'],phone:[]},
       organizationSchemaTypes:['Organization'], mobileViewport:'', llmsTxt:{status:'missing'}, title:'do not copy'});
   });
   assert.equal(result.verdict, 'OBSERVED');

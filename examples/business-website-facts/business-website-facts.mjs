@@ -31,6 +31,34 @@ async function readJson(response) {
 const scalar = (value) => typeof value === 'string' ? (value.trim() ? 'observed' : 'not_observed') : 'unknown';
 const list = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string') ? (value.some((item) => item.trim()) ? 'observed' : 'not_observed') : 'unknown';
 
+function signals(data) {
+  return {
+    businessEmailSignal: list(data.publishedContact?.emails),
+    businessPhoneSignal: list(data.publishedContact?.phones),
+    organizationSchema: list(data.organizationSchemaTypes),
+    mobileViewport: scalar(data.mobileViewport),
+    llmsTxt: data.llmsTxt?.status === 'present' ? 'observed' :
+      data.llmsTxt?.status === 'missing' ? 'not_observed' : 'unknown',
+  };
+}
+
+export const sampleEndpoint = endpoint + '/sample';
+
+export async function sample(fetchImpl = fetch) {
+  const unavailable = (reason) => ({ verdict: 'UNOBSERVED', kind: 'STATIC_SAMPLE', reason });
+  try {
+    const response = await fetchImpl(sampleEndpoint, {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(12000),
+    });
+    if (response.status !== 200) return unavailable('SAMPLE_NOT_AVAILABLE');
+    let data;
+    try { data = await readJson(response); } catch { return unavailable('INVALID_SAMPLE'); }
+    if (data.sample !== true || data.result?.homepage !== 'https://example.com/') return unavailable('INVALID_SAMPLE');
+    return { verdict: 'SAMPLE', kind: 'STATIC_SAMPLE', source: sampleEndpoint,
+      fixtureHomepage: data.result.homepage, liveTargetFetched: false, facts: signals(data.result) };
+  } catch { return unavailable('SAMPLE_NOT_AVAILABLE'); }
+}
+
 export async function inspect(input, fetchImpl = fetch) {
   const url = homepage(input);
   const unavailable = (reason, httpStatus = null) => ({ verdict: 'UNOBSERVED', source: url.href, reason, httpStatus });
@@ -47,23 +75,16 @@ export async function inspect(input, fetchImpl = fetch) {
     catch { return unavailable('INVALID_AUDIT_RESPONSE', 200); }
     return {
       verdict: 'OBSERVED', source: url.href, checkedAt: new Date().toISOString(),
-      facts: {
-        businessEmailSignal: list(data.publishedContact?.emails),
-        businessPhoneSignal: list(data.publishedContact?.phones),
-        organizationSchema: list(data.organizationSchemaTypes),
-        mobileViewport: scalar(data.mobileViewport),
-        llmsTxt: data.llmsTxt?.status === 'present' ? 'observed' :
-          data.llmsTxt?.status === 'missing' ? 'not_observed' : 'unknown',
-      },
+      facts: signals(data),
     };
   } catch { return unavailable('NETWORK_OR_TIMEOUT'); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.length !== 3) throw new Error('Usage: node business-website-facts.mjs https://example.com/');
-    const result = await inspect(process.argv[2]);
+    if (process.argv.length !== 3) throw new Error('Usage: node business-website-facts.mjs --sample | https://example.com/');
+    const result = await (process.argv[2] === '--sample' ? sample() : inspect(process.argv[2]));
     console.log(JSON.stringify(result, null, 2));
-    if (result.verdict !== 'OBSERVED') process.exitCode = 2;
+    if (result.verdict === 'UNOBSERVED') process.exitCode = 2;
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

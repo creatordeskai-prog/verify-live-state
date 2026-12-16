@@ -5,6 +5,14 @@ const endpoint='https://api.creatordeskai.com/v1/utility/web-to-markdown';
 let n=0;
 function test(name, fn) { return Promise.resolve().then(fn).then(()=>{n++; console.log('PASS '+name);}); }
 const run=[
+  ['sale vs final sale stays separate',()=>{const sale='Sale items may be returned for store credit only.', final='Final sale items cannot be returned.';assert.deepEqual(extractEvidence(sale+'\n\n'+final),{verdict:'qualified_policy',reason:'source_states_conditions',evidence:[{quote:sale},{quote:final}]});}],
+  ['disjoint regions retained verbatim',()=>{const a='US customers: Sale items cannot be returned.',b='Canadian customers: Sale items may be returned for store credit.';assert.deepEqual(extractEvidence(a+'\n\n'+b).evidence,[{quote:a},{quote:b}]);}],
+  ['store credit and size exchange do not imply refund',()=>{const p='Sale items can be returned for size exchange or store credit only.';assert.deepEqual(extractEvidence(p).evidence,[{quote:p}]);assert.equal(extractEvidence(p).verdict,'qualified_policy');}],
+  ['adjacent caveat remains attached',()=>{const p='Sale items may be returned for store credit.', a='However, this applies online only.';assert.deepEqual(extractEvidence(p+'\n\n'+a).evidence,[{quote:p},{quote:a}]);}],
+  ['same scope contradiction abstains',()=>assert.equal(extractEvidence('US customers: Sale items cannot be returned.\n\nUS customers: Sale items may be returned for store credit.').verdict,'not_confirmed')],
+  ['oversized evidence is not selectively shortened',()=>assert.equal(extractEvidence('Sale items may be returned for store credit only, providing the original purchase receipt and all labels and packaging remain attached and the product is unused.').verdict,'not_confirmed')],
+  ['conditions in separate link abstain',()=>assert.equal(extractEvidence('Sale items may be returned if they meet our [returns policy](https://example.com/terms).').verdict,'not_confirmed')],
+
  ['yes exact',()=>assert.deepEqual(extractEvidence('Sale items may be returned within 30 days.').evidence,[{quote:'Sale items may be returned within 30 days.'}])],
  ['no exact',()=>assert.equal(extractEvidence('Sale items are final sale.').verdict,'not_returnable')],
  ['no evidence',()=>assert.equal(extractEvidence('Our address.').verdict,'not_confirmed')],

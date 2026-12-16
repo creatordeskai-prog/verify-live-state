@@ -11,7 +11,8 @@
     "network": "eip155:8453",
     "asset": "USDC",
     "amount_atomic": "10000",
-    "decimals": 6
+    "decimals": 6,
+    "required_for_live_execution": true
   },
   "client_policy": {
     "signs_payments": false,
@@ -19,5 +20,11 @@
     "retries": false,
     "raw_contact_values": false
   },
-  "scope": "one supplied public business homepage and llms.txt"
+  "scope": "one supplied public business homepage and llms.txt",
+  "sample": {
+    "method": "GET",
+    "url": "https://api.creatordeskai.com/v1/extract-business-audit/sample",
+    "static": true,
+    "live_target_fetched": false
+  }
 }

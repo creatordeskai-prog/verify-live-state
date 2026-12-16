@@ -1,0 +1,13 @@
+{
+  "name": "local_infer",
+  "version": "0.1.0",
+  "status": "pilot",
+  "transport": "local-cli",
+  "command": "node local-infer.mjs [maxOutputTokens]",
+  "input": "UTF-8 text on stdin",
+  "output": "JSON on stdout",
+  "model": "qwen2.5:3b",
+  "provider_fee_usd": 0,
+  "hosting": "bring-your-own Ollama; no cloud",
+  "hosted_listing": false
+}

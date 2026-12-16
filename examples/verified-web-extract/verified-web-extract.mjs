@@ -32,7 +32,7 @@ function qualified(paragraphs) {
   if (!indexed.length || !indexed.some(x => context.test(x.quote))) return null;
   // The core finding must explicitly cover sale items, not just final sale, and state an outcome.
   const core = indexed.filter(({quote}) =>
-    /\b(?:sale items|items (?:marked|listed) as sale|items (?:on|marked) sale)\b/i.test(quote) &&
+    /\b(?:sale(?: or discounted)? items|items (?:marked|listed) as sale|items (?:on|marked) sale)\b/i.test(quote) &&
     !/^\s*(?:if you purchase an item marked as )?final sale\b/i.test(quote) &&
     !/\b(?:final sale items|items marked as final sale)\b/i.test(quote.split(/[.:!?]/)[0]) &&
     (denies.test(quote) || allows.test(quote)));

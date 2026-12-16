@@ -1,0 +1,23 @@
+{
+  "name": "Business Website Facts",
+  "status": "example_client",
+  "api": "https://api.creatordeskai.com/v1/extract-business-audit",
+  "method": "POST",
+  "input": {
+    "url": "https://madebuyable.com/"
+  },
+  "paid_offer": {
+    "protocol": "x402",
+    "network": "eip155:8453",
+    "asset": "USDC",
+    "amount_atomic": "10000",
+    "decimals": 6
+  },
+  "client_policy": {
+    "signs_payments": false,
+    "redirects": false,
+    "retries": false,
+    "raw_contact_values": false
+  },
+  "scope": "one supplied public business homepage and llms.txt"
+}

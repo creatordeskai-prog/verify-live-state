@@ -68,14 +68,26 @@ export function createLedger(requirements, { adapters = {}, now = Date.now } = {
   if (new Set(contracts.map(r=>r.id)).size !== contracts.length) throw Error("duplicate_requirement");
   // Capture host-owned functions, not caller-provided payloads.
   const trusted = Object.freeze({public_fact:adapters.public_fact,quote:adapters.quote,private_state:adapters.private_state});
-  let phase = "before", startedAt;
+  let phase = "before", lastHostTime;
   let busy = false;
   const records = new Map(contracts.map(r=>[r.id,[]]));
+  const attempts = new Map(contracts.map(r=>[r.id,0]));
   const clock = () => {const t=now(); if (!validTime(t)) throw Error("invalid_clock"); return t;};
-  const current = () => {const t=clock(); if (t<startedAt) throw Error("clock_reversal"); return t;};
+  const current = () => {
+    try {
+      const t=clock();
+      if (t<lastHostTime) throw Error("clock_reversal");
+      lastHostTime=t;
+      return t;
+    } catch (error) {
+      // A corrupted time sequence invalidates this run permanently.
+      phase="invalid";
+      throw error;
+    }
+  };
   function start() {
     if (phase!=="before") throw Error("invalid_phase");
-    startedAt=clock();
+    lastHostTime=clock();
     phase="during";
   }
   async function observe(id) {
@@ -83,7 +95,8 @@ export function createLedger(requirements, { adapters = {}, now = Date.now } = {
     const r=contracts.find(c=>c.id===id);
     if (!r || !OBJECTIVE.has(r.kind)) throw Error("unknown_objective_requirement");
     const entries=records.get(id);
-    if (entries.length>=3) throw Error("observation_limit");
+    if (attempts.get(id)>=3) throw Error("observation_limit");
+    attempts.set(id,attempts.get(id)+1);
     busy=true;
     try {
       const checkedAt=current();
@@ -120,7 +133,7 @@ export function createLedger(requirements, { adapters = {}, now = Date.now } = {
     const findings=contracts.map(r=>{
       if(!OBJECTIVE.has(r.kind)) return Object.freeze({id:r.id,kind:r.kind,status:r.kind==="subjective"?"SUBJECTIVE":"INFERENCE",label:r.label});
       const entries=records.get(r.id);
-      const fresh=entries.filter(e=>e.status!=="HALT_AND_RECHECK" && at-e.observedAt<=r.maxAgeMs);
+      const fresh=entries.filter(e=>e.status!=="HALT_AND_RECHECK" && e.observedAt<=at && at-e.observedAt<=r.maxAgeMs);
       // A prior independently observed mismatch cannot silently vanish after
       // a resample. Close this run and start another after host-approved correction.
       const contradiction=entries.some(e=>e.status==="FAIL") && entries.some(e=>e.status==="PASS");

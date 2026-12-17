@@ -125,7 +125,7 @@ export function createLedger(requirements, { adapters = {}, now = Date.now } = {
       // a resample. Close this run and start another after host-approved correction.
       const contradiction=entries.some(e=>e.status==="FAIL") && entries.some(e=>e.status==="PASS");
       const latest=entries.at(-1);
-      const status=contradiction||fresh.some(e=>e.status==="FAIL")?"FAIL":
+      const status=r.kind==="private_state"?"HALT_AND_RECHECK":contradiction||fresh.some(e=>e.status==="FAIL")?"FAIL":
         latest?.status==="PASS"&&fresh.includes(latest)?"PASS":"HALT_AND_RECHECK";
       return Object.freeze({id:r.id,kind:r.kind,status,contradiction,observations:Object.freeze([...entries])});
     });

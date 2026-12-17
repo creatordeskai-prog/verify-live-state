@@ -1,12 +1,32 @@
 # Verify Live State
 
-Verify a public HTTPS URL against explicit checks before reporting completion. The tools expose what was observed, not whether a separate action is authorized.
+Give AI agents a way to check their work before saying “done.”
 
-- Remote Streamable HTTP MCP: https://creatordeskai.com/mcp
-- Local stdio from this checkout: `npm install --ignore-scripts && node index.mjs`.
-- Tools: `verify_live_state` and `verify_receipt`
+- **Before:** define what counts as done and the observable evidence that would prove it.
+- **During:** check public HTTPS evidence at important checkpoints. If it does not match, investigate, correct the work within its authorized scope, and check again.
+- **At the end:** verify the result against the original requirements before reporting completion.
+
+Verify Live State checks explicit requirements against public HTTPS pages and JSON endpoints, returning a scoped verdict and signed receipt. A compatible AI or workflow must be configured to call the tools at those checkpoints. It cannot verify every kind of task, access private evidence, or authorize separate actions.
+
+## Start here
+
+- **Try without installing anything:** [live checker and developer guide](https://creatordeskai.com/verify-live-state/#test).
+- **Remote MCP:** add `https://creatordeskai.com/mcp` as a Streamable HTTP server in a compatible client.
+- **Local stdio MCP:** use Node.js 20 or newer and the published [npm package](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0).
+
+```sh
+npx -y @creatordeskai/verify-live-state@1.0.0
+```
+
+This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/#install).
+
+To run from this repository instead: `npm install --ignore-scripts && node index.mjs`.
+
+The two verification tools are `verify_live_state` and `verify_receipt`. Anonymous access is free for 15 checks per IP per UTC day; a free GitHub-verified developer key gives 100 checks per UTC day. The bridge never pays an x402 quote.
 
 For a first check, call `verify_live_state` with `{"target_url":"https://example.com","preset":"http_healthy"}`. A routed challenge is not a charge. For private receipts, create a developer key using [GitHub device flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) (client ID `Ov23liRzmGYwfxeeDjrN`, no scopes), then exchange its GitHub access token at `POST https://api.creatordeskai.com/v1/keys/free` with a Bearer header. Provide the key as the process environment variable `VLS_API_KEY`. Don't put credentials in targets or check values. The bridge doesn't sign, forward payment signatures, or pay wallets. Do not assume the tool verifies claims outside the submitted checks.
+
+Prefer help connecting your existing AI where supported? The [$49 one-time Assisted Setup](https://creatordeskai.com/fix-your-ai/#pricing) includes a 15-minute setup call to connect and test it. A compatible AI workspace is required for automatic tool calls.
 
 ## Reproduce the live check without paying
 
@@ -29,7 +49,7 @@ The first check should return `PASS`; the second should return `FAIL` even thoug
 Place this step **after your deployment step**. Replace the URL with your public release or health endpoint. The action runs on Node 24 and uses its built-in fetch. No npm install is needed for the action. Pin the action to a reviewed commit SHA in production.
 
 ```yaml
-- uses: creatordeskai-prog/verify-live-state@main
+- uses: creatordeskai-prog/verify-live-state@v1.0.0
   id: verify
   with:
     target_url: https://your-app.example/health

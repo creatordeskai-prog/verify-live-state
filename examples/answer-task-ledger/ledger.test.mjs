@@ -103,3 +103,24 @@ test("bounded observations prevent unrestricted retries",async()=>{
   await assert.rejects(ledger.observe("public"),/observation_limit/);
   assert.equal(ledger.finish().verdict,"FAIL");
 });
+
+test("identical observations still consume all three bounded attempts",async()=>{
+  const r=fact();let invocations=0;
+  const ledger=createLedger([r],{now:()=>100,adapters:{public_fact:x=>{invocations++;return result(x,42)}}});
+  ledger.start();
+  for(let i=0;i<3;i++) await ledger.observe(r.id);
+  await assert.rejects(ledger.observe(r.id),/observation_limit/);
+  const final=ledger.finish();
+  assert.equal(invocations,3);
+  assert.equal(final.findings[0].observations.length,1);
+  assert.equal(final.verdict,"PASS");
+});
+test("host clock regression after observation permanently blocks final PASS",async()=>{
+  const r=fact();let time=100;
+  const ledger=createLedger([r],{now:()=>time,adapters:{public_fact:x=>result(x,42,time)}});
+  ledger.start();time=110;await ledger.observe(r.id);time=105;
+  assert.throws(ledger.finish,/clock_reversal/);
+  time=111;
+  assert.throws(ledger.finish,/invalid_phase/);
+  await assert.rejects(ledger.observe(r.id),/invalid_phase/);
+});

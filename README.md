@@ -1,6 +1,12 @@
 # Verify Live State
 
-Verify a public HTTPS URL against explicit checks before reporting completion. The tools expose what was observed, not whether a separate action is authorized.
+Give AI agents a way to check their work before saying “done.”
+
+- **Before:** define what counts as done and the observable evidence that would prove it.
+- **During:** check public HTTPS evidence at important checkpoints. If it does not match, investigate, correct the work within its authorized scope, and check again.
+- **At the end:** verify the result against the original requirements before reporting completion.
+
+Verify Live State checks explicit requirements against public HTTPS pages and JSON endpoints, returning a scoped verdict and signed receipt. A compatible AI or workflow must be configured to call the tools at those checkpoints. It cannot verify every kind of task, access private evidence, or authorize separate actions.
 
 ## Start here
 

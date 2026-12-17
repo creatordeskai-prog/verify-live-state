@@ -15,7 +15,7 @@ This is a local experimental example, not a hosted tool, native connector, unive
 | Public fact | Exact scalar from locked source and subject | Synthetic adapter only; no live retrieval or public source authenticity established |
 | Exact quote | Literal quote in selected source excerpt | Case-sensitive substring only; context, speaker attribution and meaning require separate criteria |
 | Calculation | Host-computed exact integer or bounded base-10 decimal addition, subtraction, multiplication | Decimal operands supplied as strings up to six fractional places, canonical decimal result returned as string; no floating point or model-reported arithmetic |
-| Private state | Authorized synthetic file/email/calendar record only | Real private state unavailable; not authorization to inspect actual files, mail or calendar |
+| Private state | Authorized synthetic file/email/calendar record only | Final private-state verdict remains HALT even when a mock observation matches; no actual file, mail or calendar inspected |
 | Subjective/inference | Explicit label in result | Not factual evidence, no factual PASS |
 
 The host owns the adapter and timestamp. In-memory fixtures are trusted only for synthetic tests. The interface does not validate external signatures by itself. Never let an agent inject evidence with an "observed", "verified" or "signed" flag, host callback, private authorization flag or clock. Do not send private data, credentials, sensitive text, or private source URLs to any public verifier.

@@ -9,10 +9,29 @@ const same = Object.is;
 const validTime = n => Number.isSafeInteger(n) && n >= 0;
 const bounded = (s,max=256) => typeof s === "string" && s.length > 0 && s.length <= max;
 function calc(spec) {
-  if (!spec || !["add","subtract","multiply"].includes(spec.operator) ||
-      !Number.isSafeInteger(spec.a) || !Number.isSafeInteger(spec.b)) return undefined;
-  const value = spec.operator === "add" ? spec.a + spec.b : spec.operator === "subtract" ? spec.a-spec.b : spec.a*spec.b;
-  return Number.isSafeInteger(value) ? value : undefined;
+  if (!spec || !["add","subtract","multiply"].includes(spec.operator)) return undefined;
+  const integerMode=Number.isSafeInteger(spec.a)&&Number.isSafeInteger(spec.b);
+  const parse = v => {
+    const s=Number.isSafeInteger(v)?String(v):v;
+    if(typeof s!=="string"||! /^-?\d{1,16}(?:\.\d{1,6})?$/.test(s)) return;
+    const [whole,fraction=""]=s.split(".");
+    const negative=whole.startsWith("-");
+    const n=BigInt(whole.replace("-","")+fraction.padEnd(6,"0"));
+    return negative?-n:n;
+  };
+  const a=parse(spec.a), b=parse(spec.b);
+  if(a===undefined||b===undefined) return undefined;
+  const u=1000000n;
+  let result=spec.operator==="add"?a+b:spec.operator==="subtract"?a-b:a*b;
+  let scale=spec.operator==="multiply"?12:6;
+  if(integerMode){
+    const n=Number(result/(scale===12?u*u:u));
+    return Number.isSafeInteger(n)?n:undefined;
+  }
+  const sign=result<0n?"-":"";
+  const digits=(result<0n?-result:result).toString().padStart(scale+1,"0");
+  const whole=digits.slice(0,-scale), fraction=digits.slice(-scale).replace(/0+$/,"");
+  return sign+whole+(fraction?"."+fraction:"");
 }
 function normalize(r) {
   if (!r || !bounded(r.id,64) || !KINDS.has(r.kind) || !bounded(r.description,512))

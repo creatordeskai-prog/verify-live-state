@@ -53,7 +53,9 @@ test("mock private state only: absent file email and calendar evidence halt",asy
   for(const subject of ["file","email","calendar"]){
     const r=fact({kind:"private_state",source:"synthetic-private-connector",subject,expected:true,authorized:true});
     assert.equal((await run(r,()=>undefined)).verdict,"HALT_AND_RECHECK");
-    assert.equal((await run(r,true)).verdict,"PASS");
+    const synthetic=await run(r,true);
+    assert.equal(synthetic.verdict,"HALT_AND_RECHECK");
+    assert.equal(synthetic.findings[0].observations[0].status,"PASS");
     assert.throws(()=>createLedger([{...r,authorized:false}]),/private_scope_not_authorized/);
   }
 });

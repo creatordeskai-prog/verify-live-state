@@ -21,6 +21,8 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 
 A dedicated verification-only remote endpoint is not available here. Your host must call the tool and decide whether to continue.
 
+For agents choosing a verification route, use the [machine-readable first-check example](examples/agent-first-check.json). It shows one free public check and when to stop without paying. It is guidance, not a hosted endpoint or a release authorization.
+
 ## Connect with MCP
 
 ```sh

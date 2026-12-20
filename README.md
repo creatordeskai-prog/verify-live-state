@@ -10,9 +10,18 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 
 ## Start here
 
-- **Try without installing anything:** [live checker and developer guide](https://creatordeskai.com/verify-live-state/#test).
-- **Remote MCP:** add `https://creatordeskai.com/mcp` as a Streamable HTTP server in a compatible client.
-- **Local stdio MCP:** use Node.js 20 or newer and the published [npm package](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0).
+[Open the no-install checker](https://creatordeskai.com/verify-live-state/#test), keep `https://example.com/` and select **Verify now**. Expect `PASS` if the page returns a healthy HTTP status. This tests availability only. A stale page can pass.
+
+| What do you need? | Where to start |
+| --- | --- |
+| Check for specific text on a public page | [Compare two REST results](#reproduce-the-live-check-without-paying) using curl. The same HTTP 200 page can pass one check and fail the other. |
+| Check a release after deployment | Use the [GitHub Marketplace Action v1.0.0](https://github.com/marketplace/actions/verify-live-state). [Configure the gate](#github-actions-cicd-gate) with a marker from your build. |
+| Connect an agent with Streamable HTTP | Add the shared MCP server at `https://creatordeskai.com/mcp`. It also advertises other tools. |
+| Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server. |
+
+A dedicated verification-only remote endpoint is not available here. Your host must call the tool and decide whether to continue.
+
+## Connect with MCP
 
 ```sh
 npx -y @creatordeskai/verify-live-state@1.0.0
@@ -30,19 +39,21 @@ Prefer help connecting your existing AI where supported? The [$49 one-time Assis
 
 ## Reproduce the live check without paying
 
-Call `verify_live_state` at the [remote MCP endpoint](https://creatordeskai.com/mcp), or run the two free-tier requests below. They send no wallet signature, never follow redirects, and stop if the free tier returns a non-200 status (including an x402 quote).
+Compare expected text with the same public page using REST.
+
+Run these requests **one at a time** with curl 7.76 or newer. Each uses one free check when accepted. Stop if the API response is not HTTP 200. A 402 response is a quote. Neither example authorizes payment.
 
 ```sh
-curl --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
+curl -q --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
   -H 'Content-Type: application/json' \
   --data '{"target_url":"https://example.com/","preset":"http_healthy","checks":[{"type":"output_contains","expected":"Example Domain"}]}'
 
-curl --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
+curl -q --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
   -H 'Content-Type: application/json' \
   --data '{"target_url":"https://example.com/","preset":"http_healthy","checks":[{"type":"output_contains","expected":"VLS_EXAMPLE_RELEASE_MARKER_7B4F9"}]}'
 ```
 
-The first check should return `PASS`; the second should return `FAIL` even though the target returns HTTP 200. If the target or network changes, treat the observed response as authoritative. See the [machine-readable proof](evidence/verify-live-state.json) for what was observed and what is not proven. Customer receipts are private by default.
+Read the JSON `verdict` even when curl succeeds. Expect `PASS` for “Example Domain” and `FAIL` for the absent release marker. On `HALT_AND_RECHECK`, the evidence is inconclusive. Resolve the gap before proceeding. If the target or network changes, treat the observed response as authoritative. See the [machine-readable proof](evidence/verify-live-state.json) for what was observed and what is not proven. Customer receipts are private by default.
 
 ## GitHub Actions CI/CD Gate
 

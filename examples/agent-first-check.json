@@ -1,0 +1,80 @@
+{
+  "id": "vls.public-evidence.first-check.v1",
+  "status": "documented example, not a hosted endpoint",
+  "intent": "Check a specific public HTTPS condition before reporting a task complete",
+  "discover": {
+    "website": "https://creatordeskai.com/verify-live-state/",
+    "github": "https://github.com/creatordeskai-prog/verify-live-state",
+    "openapi": "https://api.creatordeskai.com/openapi.json",
+    "agentGuide": "https://creatordeskai.com/llms.txt"
+  },
+  "choose": {
+    "browser": {
+      "url": "https://creatordeskai.com/verify-live-state/#test",
+      "scope": "HTTP status only"
+    },
+    "http": {
+      "method": "POST",
+      "url": "https://api.creatordeskai.com/v1/verify-live-state"
+    },
+    "mcp": {
+      "url": "https://api.creatordeskai.com/mcp",
+      "transport": "streamable-http",
+      "tool": "verify_live_state",
+      "shared": true
+    },
+    "stdio": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@creatordeskai/verify-live-state@1.0.0"
+      ],
+      "scope": "Two-tool local bridge; connects to a hosted service"
+    },
+    "ci": {
+      "action": "creatordeskai-prog/verify-live-state@v1.0.0",
+      "listing": "https://github.com/marketplace/actions/verify-live-state"
+    }
+  },
+  "firstCheck": {
+    "maxRequests": 1,
+    "credentials": "none",
+    "payment": "never",
+    "data": "public values only",
+    "demo": {
+      "phase": "final",
+      "target_url": "https://example.com/",
+      "preset": "http_healthy",
+      "checks": [
+        {
+          "type": "output_contains",
+          "expected": "Example Domain"
+        }
+      ]
+    },
+    "releaseExample": {
+      "phase": "final",
+      "target_url": "https://YOUR-APP.example/version.json",
+      "checks": [
+        {
+          "type": "url_status",
+          "expected": 200
+        },
+        {
+          "type": "json_path_equals",
+          "target": "/release",
+          "expected": "<independent expected release ID from approved CI>"
+        }
+      ]
+    },
+    "releaseExampleIsTemplate": true
+  },
+  "result": {
+    "require": "Exact submitted target and final phase. Compare counts and order with this request, including the expected preset row if used. Treat wrong/missing evidence and ambiguous target identity as unverified.",
+    "PASS": "All expected checks passed for the named target and recorded time. No proof beyond that scope.",
+    "FAIL": "At least one expected condition did not match. Do not mark done.",
+    "HALT_AND_RECHECK": "The evidence was insufficient. Do not mark done or auto-retry.",
+    "UNVERIFIED": "Workflow outcome, not a server verdict: HTTP 402, timeout, rate limit, malformed or wrong-target response. Do not pay, add credentials, or auto-retry."
+  },
+  "later": "A user may opt into a GitHub-verified free developer key. Paid routes are not part of this flow."
+}

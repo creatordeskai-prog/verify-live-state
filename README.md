@@ -168,3 +168,16 @@ observations. Matching source cannot fill in missing output for the worker.
 No network, file reading or transmission. All matches are `FIXTURE_MATCH`,
 `done:false`. This is an opt-in SDK host API, not a consumer app or new
 MCP/CLI default. This increment is not yet released.
+
+#### Per-order amount review (development candidate)
+
+An aggregate total can match even when individual order amounts were swapped.
+For that stronger check, the trusted host supplies the complete approved
+`orderAmounts` array (for example `['B=0.20','A=0.10']`) in options.
+Add the exact fifth line `5. Include the exact approved amount for every order ID.`
+and fifth ID `orderAmounts`. Candidate `orderAmounts` is the sorted,
+comma-joined string `A=0.10,B=0.20`. Every approved order must have exactly
+one amount and the per-order sum must equal the approved total. If supplied,
+the detailed criterion cannot be omitted. For detailed plans the optional
+unsupported email obligation moves to line six. The four-line aggregate
+plan does not verify individual amounts. All outcomes remain fixture-only.

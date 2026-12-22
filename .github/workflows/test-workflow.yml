@@ -1,0 +1,33 @@
+name: Verify packed SDK offline
+on:
+  pull_request:
+    paths:
+      - index.mjs
+      - bridge.mjs
+      - workflow*.mjs
+      - package.json
+      - tests/workflow*.mjs
+      - .github/workflows/test-workflow.yml
+permissions:
+  contents: read
+jobs:
+  packed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exercise the packed CLI and module without live checks
+        run: |
+          node --test tests/action-gate.test.mjs
+          archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/package/tests"
+          cp tests/workflow*.mjs "$RUNNER_TEMP/package/tests/"
+          cd "$RUNNER_TEMP/package"
+          test -s bridge.mjs
+          node --test tests/workflow*.mjs

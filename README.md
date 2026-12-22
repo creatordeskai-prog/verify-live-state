@@ -88,3 +88,26 @@ For live GitHub Actions run status, install the [verification workflow example](
 - [Business Website Facts](examples/business-website-facts/README.md): try a free static sample of website audit signals. The sample does not inspect a live site; the existing live audit is paid separately.
 
 These are runnable examples with local tests, not new hosted endpoints or registered MCP tools. For maintainers, the [agent tool launch checklist](docs/agent-tool-launch-checklist.md) covers validation and release evidence.
+
+## Review a draft before handoff (opt-in SDK workflow)
+
+This source checkout adds a host-controlled workflow for one job, drafting two facts from the [Agent Repair Loop manifest](https://creatordeskai.com/repair-loop/product.json). This command is pending release. The published 1.0.0 bridge and the GitHub Action do not run it.
+
+Try the offline fixture with Node 20 or later from this checkout. Read both numbered lines and the rules below before running the scripted approval.
+
+```sh
+request='1. Quote the published repair rule.
+2. State whether the free demo requires an account.'
+draft='{"quote":"Do not call work done until independent evidence meets the declared checks.","accountRequired":false}'
+printf 'APPROVE\nduring %s\nafter %s\n' "$draft" "$draft" | node index.mjs workflow "$request"
+```
+
+The expected fixture result is `FIXTURE_MATCH`, `done:false`, exit 1. After installing a local tarball, use `verify-live-state workflow "$request"` instead of the Node command. With no subcommand the bin still starts the MCP bridge.
+
+1. **Before** — The trusted host supplies the original request independently, exactly as above. Review the preview, including the full quote at `/rule` and Boolean false at `/free/account_required`. Only the operator controls stdin and approval. Appending a third line, `3. Send the release note.`, keeps that obligation visible and blocks completion. Other wording is unsupported. This command cannot infer missing requirements from prose.
+2. **During** — Enter `during ` followed by the JSON draft. Try changing false to true. A wrong draft pauses review. With matching evidence you may correct it with another during line, up to three checkpoints in total. Each live checkpoint reads again.
+3. **After** — Enter `after ` followed by the final JSON draft. Final review reads again and reports evidence and delivery separately. Withhold the draft unless the single final result has `done:true` (exit 0). Use only its returned draft. Missing fields, changed facts or unsupported work block handoff. Exit 2 indicates invalid input or approval. Nothing sends, publishes or deploys.
+
+**Optional public reads** require appending `--live-free` after the request and separately typing `APPROVE FREE` after review. Each review makes one direct manifest GET and one anonymous Verify v1 POST with two fixed checks (literal text and JSON value). Budget up to four free checks. No draft, key or original request is sent. Quota, payment challenges and unavailable evidence stop the run. Verify does not echo the operands, so the host also compares the two exact source fields. It requires a new receipt within the request window and a review lasting at most 30 seconds. Clock skew or unsupported JSON encoding can block review. This checks public responses at observation time. It cannot establish authorship, publication or delivery, and does not independently verify a signature.
+
+In a trusted host, import `prepareWorkflow` from `@creatordeskai/verify-live-state/workflow.mjs`. Pass the original text, ordered IDs `['quote','accountRequired']` (append `'email'` for the third line), and mode `'fixture'` or `'live'`. Show the frozen `job.preview` and call `job.start(job.preview)` only after explicit approval. Await `job.checkpoint(draft)` and then `job.finish(finalDraft)`. Keep this object, the runtime and the release decision outside the model's control. Give the worker only the drafting task. A fresh run needs fresh approval. This is in-memory enforcement in your own application only.

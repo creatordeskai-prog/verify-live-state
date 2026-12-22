@@ -62,9 +62,10 @@ export function prepareOrderWorkflow(original,ids,options){
   {id:'rowCount',text:'Include the exact approved order count.',expected:expected.rowCount},
   {id:'currency',text:'Include the exact approved order currency.',expected:expected.currency},
   {id:'total',text:'Include the exact approved order total.',expected:expected.total},
+  ...(Object.hasOwn(expected,'orderAmounts')?[{id:'orderAmounts',text:'Include the exact approved amount for every order ID.',expected:expected.orderAmounts}]:[]),
   {id:'email',text:'Send the release note.',unsupported:true}
  ];
- if(!Array.isArray(ids)||![4,5].includes(ids.length)||original!==rows.slice(0,ids.length).map((item,i)=>(i+1)+'. '+item.text).join('\n')||!Array.from(ids).every((id,i)=>id===rows[i].id))throw Error('Incomplete or unsupported order plan');
+ if(!Array.isArray(ids)||![rows.length-1,rows.length].includes(ids.length)||original!==rows.slice(0,ids.length).map((item,i)=>(i+1)+'. '+item.text).join('\n')||!Array.from(ids).every((id,i)=>id===rows[i].id))throw Error('Incomplete or unsupported order plan');
  const items=rows.slice(0,ids.length).map((item,i)=>({line:i+1,...item}));const read=()=>observeOrderFixture(target);
  const inner=prepareCore(original,'order-fixture','host-provided-order-fixture',items,'Synthetic order CSV only. Exact frozen host-supplied data and candidate delivery checked separately. No live evidence, publication or email.',read);
  let stage='review';

@@ -1,7 +1,7 @@
 {
   "name": "@creatordeskai/verify-live-state",
-  "version": "1.0.0",
-  "description": "MCP client bridge for live public HTTPS checks and private verification receipts.",
+  "version": "1.1.0",
+  "description": "MCP bridge for public HTTPS checks and private receipts, with opt-in review of a two-fact repair manifest draft.",
   "mcpName": "io.github.creatordeskai-prog/verify-live-state",
   "type": "module",
   "bin": { "verify-live-state": "./index.mjs" },

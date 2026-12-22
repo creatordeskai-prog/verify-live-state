@@ -91,7 +91,7 @@ These are runnable examples with local tests, not new hosted endpoints or regist
 
 ## Review a draft before handoff (opt-in SDK workflow)
 
-This source checkout adds a host-controlled workflow for one job, drafting two facts from the [Agent Repair Loop manifest](https://creatordeskai.com/repair-loop/product.json). This command is pending release. The published 1.0.0 bridge and the GitHub Action do not run it.
+This source checkout adds a host-controlled workflow for one job, drafting two facts from the [Agent Repair Loop manifest](https://creatordeskai.com/repair-loop/product.json). The workflow command is a 1.1.0 SDK candidate pending npm release. The published 1.0.0 bridge and the GitHub Action do not run it.
 
 Try the offline fixture with Node 20 or later from this checkout. Read both numbered lines and the rules below before running the scripted approval.
 
@@ -111,3 +111,11 @@ The expected fixture result is `FIXTURE_MATCH`, `done:false`, exit 1. After inst
 **Optional public reads** require appending `--live-free` after the request and separately typing `APPROVE FREE` after review. Each review makes one direct manifest GET and one anonymous Verify v1 POST with two fixed checks (literal text and JSON value). Budget up to four free checks. No draft, key or original request is sent. Quota, payment challenges and unavailable evidence stop the run. Verify does not echo the operands, so the host also compares the two exact source fields. It requires a new receipt within the request window and a review lasting at most 30 seconds. Clock skew or unsupported JSON encoding can block review. This checks public responses at observation time. It cannot establish authorship, publication or delivery, and does not independently verify a signature.
 
 In a trusted host, import `prepareWorkflow` from `@creatordeskai/verify-live-state/workflow.mjs`. Pass the original text, ordered IDs `['quote','accountRequired']` (append `'email'` for the third line), and mode `'fixture'` or `'live'`. Show the frozen `job.preview` and call `job.start(job.preview)` only after explicit approval. Await `job.checkpoint(draft)` and then `job.finish(finalDraft)`. Keep this object, the runtime and the release decision outside the model's control. Give the worker only the drafting task. A fresh run needs fresh approval. This is in-memory enforcement in your own application only.
+
+### SDK release check for maintainers
+
+Keep the Marketplace Action, remote MCP registration and default bridge identity at their existing versions. The npm package version covers the added local command only.
+
+After review and explicit release approval, run `node --test tests/*.test.mjs` and `npm pack --offline --ignore-scripts` from the approved tree. Check the archive against the reviewed digest and install that tarball in a clean directory with scripts disabled. Run the fixture above and confirm the default bridge still lists only the two verification tools. Stop if the archive differs or if 1.1.0 already exists.
+
+An authorized npm maintainer can then publish the verified tarball with public access using the existing package policy. Confirm the registry version, integrity and clean installed fixture before updating installation guidance. This SDK release does not require a Marketplace release or a service deployment.

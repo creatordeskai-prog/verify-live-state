@@ -6,7 +6,7 @@
   "type": "module",
   "bin": { "verify-live-state": "./index.mjs" },
   "engines": { "node": ">=20" },
-  "files": ["index.mjs", "bridge.mjs", "workflow.mjs", "workflow-source.mjs", "workflow-local.mjs", "README.md", "SECURITY.md"],
+  "files": ["index.mjs", "bridge.mjs", "workflow.mjs", "workflow-source.mjs", "workflow-local.mjs", "workflow-orders.mjs", "README.md", "SECURITY.md"],
   "homepage": "https://creatordeskai.com",
   "dependencies": { "@modelcontextprotocol/sdk": "1.30.0" }
 }

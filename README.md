@@ -141,3 +141,30 @@ No arbitrary user-file selection, directory scan, authorship, access grant,
 or proof of a file creation event. Do not use this fixture utility as a
 filesystem sandbox against a malicious local actor. The existing CLI and MCP
 bridge do not run the local fixture workflow. This increment is not yet released.
+
+### Host-supplied order fixture review (development candidate)
+
+`prepareOrderWorkflow(original, ids, options)` in `workflow.mjs` applies the
+same before/during/after decision loop to a synthetic host-supplied order export.
+The host supplies a literal CSV string, `syntheticFixture:true`, approved
+`orderIds` (array of unique IDs), `rowCount`, `currency:'USD'` and exact
+two-decimal `total`. The original request is exactly the numbered list:
+
+1. Include the exact approved order IDs.
+2. Include the exact approved order count.
+3. Include the exact approved order currency.
+4. Include the exact approved order total.
+
+Use IDs `['orderIds','rowCount','currency','total']` in this order. An optional
+fifth line, `5. Send the release note.`, with ID `email` is unsupported.
+The host reviews the frozen plan and explicitly approves it before beginning.
+The candidate answer is separate: `orderIds` is the sorted comma-joined ID list,
+`rowCount` is an integer, `currency` is USD, and `total` is an exact decimal
+string. Only the unquoted `order_id,currency,amount` header and up to 100 rows of
+the documented uppercase ID/USD/two-decimal dialect are supported. No arbitrary
+CSV, Excel, real payment/settlement or live order database. The source string is
+sealed for this fixture; rechecks are deterministic re-parses, not fresh live
+observations. Matching source cannot fill in missing output for the worker.
+No network, file reading or transmission. All matches are `FIXTURE_MATCH`,
+`done:false`. This is an opt-in SDK host API, not a consumer app or new
+MCP/CLI default. This increment is not yet released.

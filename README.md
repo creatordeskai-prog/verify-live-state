@@ -119,3 +119,25 @@ Keep the Marketplace Action, remote MCP registration and default bridge identity
 After review and explicit release approval, run `node --test tests/*.test.mjs` and `npm pack --offline --ignore-scripts` from the approved tree. Check the archive against the reviewed digest and install that tarball in a clean directory with scripts disabled. Run the fixture above and confirm the default bridge still lists only the two verification tools. Stop if the archive differs or if 1.1.0 already exists.
 
 An authorized npm maintainer can then publish the verified tarball with public access using the existing package policy. Confirm the registry version, integrity and clean installed fixture before updating installation guidance. This SDK release does not require a Marketplace release or a service deployment.
+
+### Linux-only local fixture review (development candidate)
+
+The trusted host may opt into `prepareLocalFileWorkflow` from `workflow.mjs`
+to test a synthetic file it explicitly created and selected. Use a dedicated
+private directory created by the host with the `/tmp/verify-local-` prefix
+and a simple filename. Supply the approved SHA-256 separately from the worker's
+answer. Only regular, process-owned single-link files up to 64 KiB are read.
+The original request must be exactly
+`1. Include the exact approved SHA-256 of the selected local fixture file.`.
+A second numbered line, `2. Send the release note.`, is always unsupported.
+ 
+Use the exact preview for approval; await the `start`, `checkpoint` and
+`finish` calls. Each stage independently reads the selected local file;
+the final result reports the matching evidence separately from the supplied
+candidate answer. Network requests are never made. A correct local fixture
+returns `LOCAL_FIXTURE_MATCH`, `done:false`, not a real completion or a signed
+remote receipt. A missing, changed or unverified file blocks the check.
+No arbitrary user-file selection, directory scan, authorship, access grant,
+or proof of a file creation event. Do not use this fixture utility as a
+filesystem sandbox against a malicious local actor. The existing CLI and MCP
+bridge do not run the local fixture workflow. This increment is not yet released.

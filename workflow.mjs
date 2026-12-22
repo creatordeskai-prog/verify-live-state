@@ -1,3 +1,4 @@
+import {validateFixtureTarget, observeLocalFile} from './workflow-local.mjs';
 import {createInterface} from 'node:readline';
 import {source, quote, pointer, observe, parseExact} from './workflow-source.mjs';
 
@@ -25,8 +26,36 @@ export function prepareWorkflow(original, ids, mode='fixture') {
       !Array.from(ids).every((id,i) => id === catalog[i].id))
     throw Error('Incomplete or unsupported plan');
   const items = catalog.slice(0,ids.length).map((item,i) => ({line:i+1,...item}));
-  const preview = freeze({stage:'before', original, mode, source, items,
-    scope:'Draft only. No publication or email. Each live review reads the manifest and requests one free Verify check.'});
+  return prepareCore(original,mode,source,items,'Draft only. No publication or email. Each live review reads the manifest and requests one free Verify check.',()=>observe(mode));
+}
+
+export function prepareLocalFileWorkflow(original,ids,options) {
+  const target=validateFixtureTarget(options);
+  const rows=[
+    {id:'fileSha256',text:'Include the exact approved SHA-256 of the selected local fixture file.',expected:target.expectedSha256},
+    {id:'email',text:'Send the release note.',unsupported:true}
+  ];
+  if(!Array.isArray(ids)||![1,2].includes(ids.length)||
+     original!==rows.slice(0,ids.length).map((item,i)=>(i+1)+'. '+item.text).join('\n')||
+     !Array.from(ids).every((id,i)=>id===rows[i].id))throw Error('Incomplete or unsupported local plan');
+  const items=rows.slice(0,ids.length).map((item,i)=>({line:i+1,...item}));
+  const read=()=>observeLocalFile(target);
+  const inner=prepareCore(original,'local-fixture',target.path,items,
+    'Synthetic local fixture only. Exact hash at observation time. No file data leaves the process; no authorship or send claim.',read);
+  let stage='review';
+  return Object.freeze({preview:inner.preview,async start(reviewed){
+    if(stage!=='review'||reviewed!==inner.preview)return hold('EXACT_APPROVAL_REQUIRED');
+    stage='before_read';
+    const before=await read();
+    if(before.fileSha256!=='PASS'){stage='stopped';return freeze({status:before.fileSha256,done:false,before});}
+    const result=inner.start(reviewed);
+    stage='working';return freeze({...result,before});
+  },checkpoint(answer){if(stage!=='working')return hold('CHECKPOINT_UNAVAILABLE');return inner.checkpoint(answer);},
+  finish(answer){if(stage!=='working')return hold('CHECKPOINT_NOT_CLEARED');return inner.finish(answer);}});
+}
+
+function prepareCore(original,mode,source,items,scope,readEvidence) {
+  const preview=freeze({stage:'before',original,mode,source,items,scope});
   const history = [], seen = new Set();
   let state = 'review', lastEnd = 0;
 
@@ -57,7 +86,7 @@ export function prepareWorkflow(original, ids, mode='fixture') {
 
     let observation;
     try {
-      observation = await observe(mode);
+      observation = await readEvidence();
       if (mode === 'live') {
         if (seen.has(observation.receiptId) || observation.directAt < lastEnd ||
             Date.parse(observation.verifiedAt) <= lastEnd) throw Error('Reused observation');
@@ -76,18 +105,19 @@ export function prepareWorkflow(original, ids, mode='fixture') {
       return {line,id,evidence,delivery,verdict};
     });
     const complete = rows.every(r => r.verdict === 'PASS');
-    const publicReady = rows.slice(0,2).every(r => r.verdict === 'PASS');
+    const supported = rows.filter((_,i)=>!items[i].unsupported);
+    const publicReady = supported.length>0 && supported.every(r=>r.verdict==='PASS');
     const final = stage === 'after';
     const done = final && complete && mode === 'live';
     const result = freeze({stage,mode,rows,observation,done,
       status:!final && publicReady && !complete ? 'REVIEW_ONLY_UNSUPPORTED' :
-        complete ? (final ? (done ? 'DONE' : 'FIXTURE_MATCH') : 'READY_FOR_FINAL_REVIEW') :
+        complete ? (final ? (done ? 'DONE' : mode==='local-fixture' ? 'LOCAL_FIXTURE_MATCH' : 'FIXTURE_MATCH') : 'READY_FOR_FINAL_REVIEW') :
         rows.some(r => r.verdict === 'FAIL') ? 'FAIL' : halt,
       ...(final ? {during:history.slice(), ...(done ? {draft:values} : {})} : {})});
     if (!final) {
       history.push(result);
       // Only a candidate correction may request another checkpoint.
-      state = publicReady ? 'ready' : rows.slice(0,2).every(r => r.evidence === 'PASS') && history.length < 3
+      state = publicReady ? 'ready' : supported.every(r => r.evidence === 'PASS') && history.length < 3
         ? 'working' : 'stopped';
     }
     return result;

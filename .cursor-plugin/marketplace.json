@@ -1,0 +1,18 @@
+{
+  "name": "creator-desk-ai",
+  "owner": {
+    "name": "Creator Desk AI",
+    "email": "hello@creatordeskai.com"
+  },
+  "metadata": {
+    "description": "Opt-in accountability plugins by Creator Desk AI",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "verify-accountability",
+      "source": "./plugins/verify-accountability",
+      "description": "Persistent Verify guidance and public evidence tool; host enforcement pending"
+    }
+  ]
+}

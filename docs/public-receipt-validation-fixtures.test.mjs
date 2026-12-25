@@ -139,7 +139,7 @@ test('signature does not expose or independently bind expected operands',()=>{
  assert.equal(Object.hasOwn(r.check_results[1],'expected'),false);
  assert.equal(Object.hasOwn(r,'scope'),false);
  assert.equal(Object.hasOwn(r,'plan'),false);
- assert.match(doc,/not echo each literal expected operand/);
+ assert.match(doc.replaceAll('**',''),/not echo each literal expected operand/);
  assert.match(doc,/canonical \x60\{plan, scope\}\x60/);
 });
 test('reader distinguishes three artifacts and never suggests secrets or auto-pay',()=>{

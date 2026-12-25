@@ -12,7 +12,7 @@
     {
       "name": "verify-accountability",
       "source": "./plugins/verify-accountability",
-      "description": "Persistent Verify guidance and public evidence tool; host enforcement pending"
+      "description": "Human chooses Install in the host plugin manager; Always rule and public evidence tool. Enforcement and real host test pending."
     }
   ]
 }

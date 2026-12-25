@@ -18,6 +18,10 @@
     "README.md",
     "SECURITY.md"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/creatordeskai-prog/verify-live-state.git"
+  },
   "homepage": "https://creatordeskai.com",
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.30.0"

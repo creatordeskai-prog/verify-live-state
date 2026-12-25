@@ -1,0 +1,20 @@
+{
+  "target_url": "https://example.com/",
+  "phase": "final",
+  "strict_bot_wall_fail": false,
+  "checks": [
+    {
+      "type": "url_status",
+      "expected": 200
+    },
+    {
+      "type": "output_contains",
+      "expected": "Price: $19.00 USD"
+    },
+    {
+      "type": "output_contains",
+      "expected": "Price: $24.00 USD",
+      "negate": true
+    }
+  ]
+}

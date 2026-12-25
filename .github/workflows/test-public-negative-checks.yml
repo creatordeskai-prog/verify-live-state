@@ -1,0 +1,22 @@
+name: Verify negative literal guide offline
+on:
+  pull_request:
+    paths:
+      - 'docs/public-negative-checks.md'
+      - 'docs/public-negative-checks.example.json'
+      - 'docs/public-negative-checks.test.mjs'
+      - '.github/workflows/test-public-negative-checks.yml'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test docs/public-negative-checks.test.mjs

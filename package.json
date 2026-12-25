@@ -4,9 +4,23 @@
   "description": "MCP bridge for public HTTPS checks and private receipts, with opt-in review of a two-fact repair manifest draft.",
   "mcpName": "io.github.creatordeskai-prog/verify-live-state",
   "type": "module",
-  "bin": { "verify-live-state": "./index.mjs" },
-  "engines": { "node": ">=20" },
-  "files": ["index.mjs", "bridge.mjs", "workflow.mjs", "workflow-source.mjs", "README.md", "SECURITY.md"],
+  "bin": {
+    "verify-live-state": "./index.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "index.mjs",
+    "bridge.mjs",
+    "workflow.mjs",
+    "workflow-source.mjs",
+    "README.md",
+    "SECURITY.md"
+  ],
   "homepage": "https://creatordeskai.com",
-  "dependencies": { "@modelcontextprotocol/sdk": "1.30.0" }
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0"
+  },
+  "license": "MIT"
 }

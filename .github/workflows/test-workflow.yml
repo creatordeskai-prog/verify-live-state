@@ -6,6 +6,10 @@ on:
       - bridge.mjs
       - workflow*.mjs
       - package.json
+      - README.md
+      - LICENSE
+      - docs/prove-it.md
+      - tests/prove-it-docs.test.mjs
       - tests/workflow*.mjs
       - .github/workflows/test-workflow.yml
 permissions:
@@ -23,7 +27,7 @@ jobs:
           node-version: '24'
       - name: Exercise the packed CLI and module without live checks
         run: |
-          node --test tests/action-gate.test.mjs
+          node --test tests/action-gate.test.mjs tests/prove-it-docs.test.mjs
           archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           mkdir "$RUNNER_TEMP/package/tests"

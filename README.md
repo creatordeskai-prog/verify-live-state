@@ -1,5 +1,9 @@
 # Verify Live State
 
+[![MIT license (repository source)](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE) [![npm release 1.0.0](https://img.shields.io/badge/npm%20release-1.0.0-CB3837.svg)](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0)
+
+The license badge describes this source tree; the npm badge links to the verified published 1.0.0 release, not a claim about the version in this source tree.
+
 Give AI agents a way to check their work before saying “done.”
 
 - **Before:** define what counts as done and the observable evidence that would prove it.
@@ -10,7 +14,7 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 
 ## Start here
 
-[Open the no-install checker](https://creatordeskai.com/verify-live-state/#test), keep `https://example.com/` and select **Verify now**. Expect `PASS` if the page returns a healthy HTTP status. This tests availability only. A stale page can pass.
+[Open the no-install checker](https://creatordeskai.com/verify/check/) and choose **Example: AI told the truth**. It checks whether `https://example.com/` loads and contains the exact words `Example Domain`. The same page could load and still lack the text you requested. This is a scoped public-page check, not proof of a whole task.
 
 | What do you need? | Where to start |
 | --- | --- |
@@ -23,13 +27,17 @@ A dedicated verification-only remote endpoint is not available here. Your host m
 
 For agents choosing a verification route, use the [machine-readable first-check example](examples/agent-first-check.json). It shows one free public check and when to stop without paying. It is guidance, not a hosted endpoint or a release authorization.
 
+## Prove it before you say done
+
+[Copy the AGENTS.md, CLAUDE.md or Cursor rule](docs/prove-it.md) into your project. Keep the complete original requirements, inspect the environment before acting, and show fresh, scoped evidence before calling any item done. A prompt does not install or enforce Verify: your host must actually run supported checks and make the release decision.
+
 ## Connect with MCP
 
 ```sh
 npx -y @creatordeskai/verify-live-state@1.0.0
 ```
 
-This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/#install).
+This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/developers/#install).
 
 To run from this repository instead: `npm install --ignore-scripts && node index.mjs`.
 

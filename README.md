@@ -29,6 +29,8 @@ For agents choosing a verification route, use the [machine-readable first-check 
 
 ## Prove it before you say done
 
+[Make your AI prove it: universal Verify rules pack](docs/verify-rules.md). Copy one opt-in START → WORK → END → LEARN instruction block into a supported ChatGPT, Claude, Gemini or agent configuration. It guides behavior; no connector, private-data permission or automatic enforcement is installed by pasting it.
+
 [Copy the AGENTS.md, CLAUDE.md or Cursor rule](docs/prove-it.md) into your project. Keep the complete original requirements, inspect the environment before acting, and show fresh, scoped evidence before calling any item done. A prompt does not install or enforce Verify: your host must actually run supported checks and make the release decision.
 
 ## Connect with MCP

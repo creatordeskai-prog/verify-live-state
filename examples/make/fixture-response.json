@@ -1,0 +1,26 @@
+{
+  "receipt_id": "vls_00000000000000000000000000000000",
+  "receipt_url": "https://creatordeskai.com/verify/vls_00000000000000000000000000000000",
+  "verdict": "PASS",
+  "phase": "final",
+  "target_url": "https://example.com/",
+  "resolved_status": 200,
+  "canonical_sha256": null,
+  "drift_detected": null,
+  "checked_at_utc": "2026-12-25T12:00:04.000Z",
+  "check_results": [
+    {
+      "index": 0,
+      "type": "url_status",
+      "status": "PASS",
+      "reason": "Synthetic fixture: condition satisfied."
+    },
+    {
+      "index": 1,
+      "type": "output_contains",
+      "status": "PASS",
+      "reason": "Synthetic fixture: condition satisfied."
+    }
+  ],
+  "reason": "Synthetic fixture only; not live evidence."
+}

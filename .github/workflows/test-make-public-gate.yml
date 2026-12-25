@@ -1,0 +1,20 @@
+name: Verify Make public gate offline
+on:
+  pull_request:
+    paths:
+      - 'examples/make/**'
+      - '.github/workflows/test-make-public-gate.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test examples/make/validate-public-check.test.mjs

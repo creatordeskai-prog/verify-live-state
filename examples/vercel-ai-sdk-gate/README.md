@@ -1,0 +1,31 @@
+# Verify + Vercel AI SDK: independent public release gate
+This replaces the existing vercel-ai-sdk-gate.ts example, which auto-called a paid provider/MCP npx bridge, exposed all MCP tools to the model, took mutable criteria at invocation, then appended the model's unreviewed draft to a weak pass check. New example does not call a model or install any package, expose tools, or use API keys; it gates the existing application's result only. No actual host app integration or deployment.
+Official current AI SDK docs reviewed 25 December 2026: [tool calling](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling), [loop control](https://ai-sdk.dev/docs/agents/loop-control), [generateText reference](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text), [testing](https://ai-sdk.dev/docs/ai-sdk-core/testing). A stopping condition is not task verification: tools can trigger more steps, tool errors may be fed back to the model, stop conditions run only after tool results, finish reasons distinguish stop from length/error/approval/interruption, and structured output can be unavailable. Already streamed text cannot be recalled. Do not rely on model tool calls, finishReason, onStepEnd/onEnd or stopWhen for evidence. Use a single awaited non-streaming generation result (no tools), then independent deterministic gate in trusted server code before any final success message/downstream action. Current SDK supports maxRetries:0; configure that in your existing separately authorized producer, no generation example that invokes a paid provider here. No model streaming or raw draft return in this gate.
+## Owner-approved workflow
+1. Before work, write the actual complete original requirements and review against a manifest. This narrow example accepts one public HTTPS /version.json exact CI artifact ID at JSON /release and status 200. Include every unsupported original requirement as {"id":"private-task","kind":"unsupported"}; this blocks all completion before any call. Human must check completeness; not an algorithm for arbitrary natural-language omission. Never paste private URLs, credentials, query, secret artifact identifiers or customer data. Model cannot choose targets or criteria. Sample manifest is intentionally invalid until owner sets independently approved public URL, CI artifact ID, unique task_id and UTC dates (expires max 24h). Freeze its bytes, separately pin SHA-256 with trusted CLI, e.g. sha256sum, before work. Do not recompute after model edits. Put script, manifest, pinned digest, attempt directory and release invocation in protected owner-controlled process/OS identity inaccessible to model writes; same-user files outside repo are not a security boundary. No symlink paths.
+2. Server-side setup example, not a live invocation:
+```ts
+import { prepareGate, readManifest, claimIn, verifyBeforeFinalAnswer } from "./vercel-ai-sdk-gate.ts";
+const gate = prepareGate(
+  await readManifest("/absolute/owner/manifest.json"),
+  OWNER_PINNED_SHA256,
+  { claim: (d) => claimIn("/absolute/owner/used-approvals", d), liveFree: true }
+);
+// Construct once before the existing authorized AI task begins.
+// The existing trusted host obtains an awaited non-streaming generateText result
+// from a read-only single-step model without tools, maxRetries:0, and no paid
+// invocation is supplied by this example.
+// It must return ONLY JSON {"target_url":"...","release":"..."} for the approved scope.
+// Do not forward candidate text to users.
+const verdict = await verifyBeforeFinalAnswer(gate, actualAwaitedSdkResult);
+if (verdict.verdict !== "PASS" || verdict.release_permitted !== true) {
+  // Return unverified / stop; no downstream release and no raw AI draft.
+  throw new Error("Public evidence not confirmed");
+}
+// Show only the deterministic scoped summary and authorized private receipt reference
+// in your own reviewed application. No automatic deploy/merge/send.
+```
+This example receives actual awaited SDK result from trusted host, never fabricated client/model-supplied metadata. Requires normal stop, optional modern stoppedBy=model only, exactly one step, empty tool calls/results both final and step, identical step text, complete exact two-field strict JSON candidate. Missing or extra fields, prose, wrong target/CI value, other finish conditions, unresolved calls and malformed output block. That candidate is not evidence and is not used to construct the check. The owner-held plan controls exact request. Old or duplicate task calls denied via one atomic reservation file per manifest digest in protected directory, including invalid candidate; no clearing markers/replaying. Gate instance single-use. New check only with new explicit owner approval and scope. Local one-shot protection, not global replay ledger.
+3. Explicit liveFree true is owner opt-in for one existing anonymous free REST check under normal allowance, no VLS_API_KEY/access tokens, no pay or fallback, no retry on errors/402/429. Fixed endpoint, no redirects, bounded bytes/UTF8/duplicate JSON, same target, final, receipt ID/reference, fresh time, exact status and /release check row order/types/statuses, consistent aggregate/HTTP. A semantic direct TLS provider response check, not independent Ed25519 receipt validation or cryptographic binding of every expected criterion in the response summary; no anonymous receipt lookup. Receipt reference private. Reject unknown/unsupported/omitted/partial or failed evidence, process errors/timeouts/malformed result; parent workflow requires same fresh invocation's PASS with release_permitted true, never trusts arbitrary model or client object. It checks public state, not who performed the action or whole AI job. Model could still speak elsewhere; this only enforces downstream output inside a host that protects/runs it.
+## Test offline
+Node 22, no dependency install: node --experimental-strip-types --test examples/vercel-ai-sdk-gate/gate.test.mjs. Pure mock transport, fixed clock, synthetic responses, local atomic temp file, TS wrapper import. Optional real AI SDK generateText with MockLanguageModelV4 from ai/test if already installed, no provider/network. If package/current mock unavailable, explicit skip; actual framework integration unconfirmed. CI never installs, no MCP, model provider, payment, server/account changes or release.

@@ -62,10 +62,10 @@ Free limits: 15 checks per IP per UTC day, or 100 per UTC day with a free GitHub
 
 ## Enforce a release decision outside the model
 
-Use the existing [GitHub Marketplace Action v1.0.0](https://github.com/marketplace/actions/verify-live-state) for a CI/CD workflow. This example runs the same public check as a small demonstration; for a real release, substitute the independently approved public release target and exact required marker. Run after deploying the target, before reporting release completion. A deployment already performed is not rolled back by this step. Leave subsequent release-success steps dependent on the verification succeeding; do not bypass with continue-on-error or always-run success reporting.
+Use the corrected [GitHub Marketplace Action](https://github.com/marketplace/actions/verify-live-state) v1.0.1 **after it is published** for a CI/CD workflow. Until then, do not rely on the published v1.0.0 for a release decision; pin an independently reviewed fixed commit instead. This example runs the same public check as a small demonstration; for a real release, substitute the independently approved public release target and exact required marker. Run after deploying the target, before reporting release completion. A deployment already performed is not rolled back by this step. Leave subsequent release-success steps dependent on the verification succeeding; do not bypass with continue-on-error or always-run success reporting.
 
 ```yaml
-- uses: creatordeskai-prog/verify-live-state@v1.0.0
+- uses: creatordeskai-prog/verify-live-state@v1.0.1
   id: verify
   with:
     target_url: https://example.com/

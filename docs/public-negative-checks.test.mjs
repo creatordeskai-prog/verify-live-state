@@ -29,10 +29,12 @@ const next=(body,patch={})=>fixture({...baseline,body:Buffer.from(body),...patch
 const expected=['url_status','output_contains','output_contains'];
 const proofId='vls_'+'a'.repeat(32);
 const now='2026-12-25T12:00:00.000Z';
+const reply=(p,status=200)=>({status,url:'https://api.creatordeskai.com/v1/verify-live-state',redirected:false,headers:{get:k=>k==='content-type'?'application/json':null},body:new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(JSON.stringify(p)));c.close()}})});
+const clock=()=>Date.parse(now);
 function summary(v,patch={}){
  return {verdict:v.verdict,target_url:v.target_url,resolved_status:v.resolved_status,
   phase:'final',receipt_id:proofId,receipt_url:'https://creatordeskai.com/verify/'+proofId,
-  checked_at_utc:now,reason:'Synthetic only',check_results:v.rows,...patch};
+  checked_at_utc:now,reason:({PASS:'All conditions satisfied.',FAIL:'A condition failed.',HALT_AND_RECHECK:'Insufficient evidence.'})[v.verdict],canonical_sha256:null,drift_detected:null,check_results:v.rows.map(r=>({...r,reason:({PASS:'Condition satisfied.',FAIL:'Condition not satisfied.',UNOBSERVED:'Insufficient evidence.'})[r.status]})),...patch};
 }
 // Illustrative check coverage only, not signatures, exact operands or whole task.
 function visibleGate(r){
@@ -110,20 +112,20 @@ test('actual SDK Action forwards exact negative flag in a single intercepted RES
  const status=await run({VLS_TARGET_URL:target,VLS_PHASE:'final',VLS_CHECKS_JSON:JSON.stringify(plan.checks),VLS_FAIL_ON_HALT:'true'},
  async (url,options)=>{
   calls.push({url,body:JSON.parse(options.body),headers:options.headers});
-  return {ok:true,json:async()=>summary(next(newer))};
- });
+  return reply(summary(next(newer)));
+ },clock);
  assert.equal(status,0);assert.equal(calls.length,1);
  assert.equal(calls[0].url,'https://api.creatordeskai.com/v1/verify-live-state');
  assert.deepEqual(calls[0].body,{target_url:target,phase:'final',checks:plan.checks});
- assert.deepEqual(calls[0].headers,{'Content-Type':'application/json'});
+ assert.deepEqual(calls[0].headers,{'Content-Type':'application/json','Accept':'application/json'});
 });
 test('actual SDK Action stops on aggregate FAIL/HALT and quota/challenge in intercepted fixtures',async()=>{
  const env={VLS_TARGET_URL:target,VLS_PHASE:'final',VLS_CHECKS_JSON:JSON.stringify(plan.checks),VLS_FAIL_ON_HALT:'true'};
  for(const r of [summary(next(newer+'\n'+older)),summary(fixture(undefined))]){
-  let n=0;assert.equal(await run(env,async()=>{n++;return {ok:true,json:async()=>r};}),1);assert.equal(n,1);
+  let n=0;assert.equal(await run(env,async()=>{n++;return reply(r);},clock),1);assert.equal(n,1);
  }
  for(const code of [402,429]){
-  let n=0;assert.equal(await run(env,async()=>{n++;return {ok:false,status:code};}),1);assert.equal(n,1);
+  let n=0;assert.equal(await run(env,async()=>{n++;return reply({},code);},clock),1);assert.equal(n,1);
  }
 });
 test('documentation explicitly scopes evidence and action limitations',()=>{

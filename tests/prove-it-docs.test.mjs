@@ -28,7 +28,13 @@ test('REST body is the exact public target, status and text evidence', () => {
 
 test('Action demonstrates the equivalent check with fail-closed setting', () => {
   const yaml = guide.match(/```yaml\n([\s\S]+?)\n```/)[1];
-  assert.ok(yaml.includes('creatordeskai-prog/verify-live-state@v1.0.0'));
+  const actionVersion = read('ACTION_VERSION').trim();
+  assert.equal(actionVersion, 'v1.0.1');
+  assert.ok(yaml.includes('creatordeskai-prog/verify-live-state@' + actionVersion));
+  assert.ok(readme.includes('verify-live-state@' + actionVersion));
+  assert.match(readme, /v1\.0\.0 has a false-pass defect/);
+  assert.match(guide, /after it is published/);
+  assert.ok(read('docs/action-release-v1.0.1.md').includes(actionVersion));
   assert.ok(yaml.includes('target_url: https://example.com/'));
   assert.ok(yaml.includes('phase: final'));
   assert.deepEqual(JSON.parse(yaml.match(/checks_json: '([^']+)'/)[1]), expectedChecks);

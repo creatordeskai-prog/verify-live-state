@@ -19,7 +19,7 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 | What do you need? | Where to start |
 | --- | --- |
 | Check for specific text on a public page | [Compare two REST results](#reproduce-the-live-check-without-paying) using curl. The same HTTP 200 page can pass one check and fail the other. |
-| Check a release after deployment | Use the [GitHub Marketplace Action v1.0.0](https://github.com/marketplace/actions/verify-live-state). [Configure the gate](#github-actions-cicd-gate) with a marker from your build. |
+| Check a release after deployment | Use the corrected Action only after the v1.0.1 release is published. [Release gate and migration notes](#github-actions-cicd-gate) with a marker from your build. |
 | Connect an agent with Streamable HTTP | Add the shared MCP server at `https://creatordeskai.com/mcp`. It also advertises other tools. |
 | Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server. |
 
@@ -69,17 +69,19 @@ Read the JSON `verdict` even when curl succeeds. Expect `PASS` for “Example Do
 
 ## GitHub Actions CI/CD Gate
 
+The published Action v1.0.0 has a false-pass defect. Do not rely on it for a completion decision. The v1.0.1 release candidate fixes this; use the example only after the corrected tag is published, or pin an independently reviewed fixed commit. See [release notes](docs/action-release-v1.0.1.md).
+
 Place this step **after your deployment step**. Replace the URL with your public release or health endpoint. The action runs on Node 24 and uses its built-in fetch. No npm install is needed for the action. Pin the action to a reviewed commit SHA in production.
 
 ```yaml
-- uses: creatordeskai-prog/verify-live-state@v1.0.0
+- uses: creatordeskai-prog/verify-live-state@v1.0.1
   id: verify
   with:
     target_url: https://your-app.example/health
     preset: http_healthy
 ```
 
-For a private receipt, pass `api_key: ${{ secrets.VLS_API_KEY }}`. A GitHub-verified key provides 100 free calls per UTC day, while an anonymous call uses the 15-per-IP daily allowance. A quota response or network failure stops the step without payment. For an independently known release marker, set `checks_json: '[{"type":"json_path_equals","target":"/release","expected":"approved-release-id"}]'` instead of a preset. The expected ID must come from your build output, not the live page being checked. Outputs are `verdict`, `receipt_id`, `receipt_url`, and `canonical_sha256` (empty for non-JSON). Default `fail_on_halt: 'true'` fails both FAIL and HALT_AND_RECHECK. Set `fail_on_halt: 'false'` only when a later step explicitly handles HALT_AND_RECHECK.
+For a private receipt, pass `api_key: ${{ secrets.VLS_API_KEY }}`. A GitHub-verified key provides 100 free calls per UTC day, while an anonymous call uses the 15-per-IP daily allowance. A quota response or network failure stops the step without payment. For an independently known release marker, set `checks_json: '[{"type":"json_path_equals","target":"/release","expected":"approved-release-id"}]'` instead of a preset. The expected ID must come from your build output, not the live page being checked. Outputs are `verdict`, `receipt_id`, `receipt_url`, and `canonical_sha256` (empty for non-JSON). Default `fail_on_halt: 'true'` fails both FAIL and HALT_AND_RECHECK. Set `fail_on_halt: 'false'` only for advisory use when a later step explicitly handles HALT_AND_RECHECK. An advisory exit is not a PASS.
 
 ## README badge
 

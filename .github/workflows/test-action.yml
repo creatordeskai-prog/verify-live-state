@@ -1,9 +1,9 @@
 name: Test Verify Live State action
 on:
   push:
-    paths: [action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, .github/workflows/test-action.yml]
+    paths: [ACTION_VERSION, README.md, docs/action-release-v1.0.1.md, docs/prove-it.md, tests/prove-it-docs.test.mjs, action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, tests/action-gate-strict.test.mjs, .github/workflows/test-action.yml]
   pull_request:
-    paths: [action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, .github/workflows/test-action.yml]
+    paths: [ACTION_VERSION, README.md, docs/action-release-v1.0.1.md, docs/prove-it.md, tests/prove-it-docs.test.mjs, action.yml, scripts/action-gate.mjs, tests/action-gate.test.mjs, tests/action-gate-strict.test.mjs, .github/workflows/test-action.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '24'
       - name: Unit tests
-        run: node --test tests/action-gate.test.mjs
+        run: node --test tests/action-gate.test.mjs tests/action-gate-strict.test.mjs docs/public-negative-checks.test.mjs docs/public-header-checks.test.mjs tests/prove-it-docs.test.mjs
       - name: Live check
         id: verify
         uses: ./

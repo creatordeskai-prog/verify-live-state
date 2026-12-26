@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/ABSOLUTE/PATH/TO/NODE",
+            "args": [
+              "/OWNER-CONTROLLED/PATH/gate.mjs",
+              "--hook",
+              "/OWNER-CONTROLLED/PATH/manifest.json",
+              "REPLACE_WITH_OWNER_APPROVED_SHA256",
+              "/OWNER-CONTROLLED/PATH/used-approvals",
+              "--live-free"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

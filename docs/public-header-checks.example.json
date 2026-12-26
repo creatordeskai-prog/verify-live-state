@@ -1,0 +1,15 @@
+{
+  "target_url": "https://public.example.com/",
+  "phase": "final",
+  "checks": [
+    {
+      "type": "url_status",
+      "expected": 200
+    },
+    {
+      "type": "header_contains",
+      "target": "x-release-id",
+      "expected": "42"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+name: Verify Vercel AI SDK local completion gate
+on:
+  pull_request:
+    paths:
+      - 'examples/vercel-ai-sdk-gate.ts'
+      - 'examples/vercel-ai-sdk-gate/**'
+      - '.github/workflows/test-vercel-ai-sdk-gate.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test examples/vercel-ai-sdk-gate/gate.test.mjs

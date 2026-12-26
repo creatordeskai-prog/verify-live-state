@@ -1,0 +1,21 @@
+name: Verify CrewAI public completion gate
+on:
+  pull_request:
+    paths:
+      - 'examples/crewai-guardrail.py'
+      - 'examples/crewai-gate/**'
+      - '.github/workflows/test-crewai-gate.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CREWAI_DISABLE_TELEMETRY: 'true'
+      OTEL_SDK_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s examples/crewai-gate -p 'test_*.py' -v

@@ -1,0 +1,18 @@
+{
+  "name": "verify-accountability",
+  "displayName": "Verify – Make your AI prove it",
+  "version": "0.1.0",
+  "description": "Human-installed native plugin: opt-in persistent accountability guidance plus the public Verify MCP tool. No assistant-managed installation or enforcement claim.",
+  "author": {
+    "name": "Creator Desk AI",
+    "email": "hello@creatordeskai.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "verification",
+    "proof",
+    "accountability",
+    "rules",
+    "mcp"
+  ]
+}

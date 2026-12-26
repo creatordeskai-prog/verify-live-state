@@ -1,35 +1,78 @@
 # Verify Live State
 
-Verify a public HTTPS URL against explicit checks before reporting completion. The tools expose what was observed, not whether a separate action is authorized.
+[![MIT license (repository source)](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE) [![npm release 1.0.0](https://img.shields.io/badge/npm%20release-1.0.0-CB3837.svg)](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0)
 
-- Remote Streamable HTTP MCP: https://creatordeskai.com/mcp
-- Local stdio from this checkout: `npm install --ignore-scripts && node index.mjs`.
-- Tools: `verify_live_state` and `verify_receipt`
+The license badge describes this source tree; the npm badge links to the verified published 1.0.0 release, not a claim about the version in this source tree.
+
+Give AI agents a way to check their work before saying “done.”
+
+- **Before:** define what counts as done and the observable evidence that would prove it.
+- **During:** check public HTTPS evidence at important checkpoints. If it does not match, investigate, correct the work within its authorized scope, and check again.
+- **At the end:** verify the result against the original requirements before reporting completion.
+
+Verify Live State checks explicit requirements against public HTTPS pages and JSON endpoints, returning a scoped verdict and signed receipt. A compatible AI or workflow must be configured to call the tools at those checkpoints. It cannot verify every kind of task, access private evidence, or authorize separate actions.
+
+## Start here
+
+[Open the no-install checker](https://creatordeskai.com/verify/check/) and choose **Example: AI told the truth**. It checks whether `https://example.com/` loads and contains the exact words `Example Domain`. The same page could load and still lack the text you requested. This is a scoped public-page check, not proof of a whole task.
+
+| What do you need? | Where to start |
+| --- | --- |
+| Check for specific text on a public page | [Compare two REST results](#reproduce-the-live-check-without-paying) using curl. The same HTTP 200 page can pass one check and fail the other. |
+| Check a release after deployment | Use the [GitHub Marketplace Action v1.0.0](https://github.com/marketplace/actions/verify-live-state). [Configure the gate](#github-actions-cicd-gate) with a marker from your build. |
+| Connect an agent with Streamable HTTP | Add the shared MCP server at `https://creatordeskai.com/mcp`. It also advertises other tools. |
+| Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server. |
+
+A dedicated verification-only remote endpoint is not available here. Your host must call the tool and decide whether to continue.
+
+For agents choosing a verification route, use the [machine-readable first-check example](examples/agent-first-check.json). It shows one free public check and when to stop without paying. It is guidance, not a hosted endpoint or a release authorization.
+
+## Prove it before you say done
+
+[Make your AI prove it: universal Verify rules pack](docs/verify-rules.md). Copy one opt-in START → WORK → END → LEARN instruction block into a supported ChatGPT, Claude, Gemini or agent configuration. It guides behavior; no connector, private-data permission or automatic enforcement is installed by pasting it.
+
+[Copy the AGENTS.md, CLAUDE.md or Cursor rule](docs/prove-it.md) into your project. Keep the complete original requirements, inspect the environment before acting, and show fresh, scoped evidence before calling any item done. A prompt does not install or enforce Verify: your host must actually run supported checks and make the release decision.
+
+## Connect with MCP
+
+```sh
+npx -y @creatordeskai/verify-live-state@1.0.0
+```
+
+This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/developers/#install).
+
+To run from this repository instead: `npm install --ignore-scripts && node index.mjs`.
+
+The two verification tools are `verify_live_state` and `verify_receipt`. Anonymous access is free for 15 checks per IP per UTC day; a free GitHub-verified developer key gives 100 checks per UTC day. The bridge never pays an x402 quote.
 
 For a first check, call `verify_live_state` with `{"target_url":"https://example.com","preset":"http_healthy"}`. A routed challenge is not a charge. For private receipts, create a developer key using [GitHub device flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) (client ID `Ov23liRzmGYwfxeeDjrN`, no scopes), then exchange its GitHub access token at `POST https://api.creatordeskai.com/v1/keys/free` with a Bearer header. Provide the key as the process environment variable `VLS_API_KEY`. Don't put credentials in targets or check values. The bridge doesn't sign, forward payment signatures, or pay wallets. Do not assume the tool verifies claims outside the submitted checks.
 
+Prefer help connecting your existing AI where supported? The [$49 one-time Assisted Setup](https://creatordeskai.com/fix-your-ai/#pricing) includes a 15-minute setup call to connect and test it. A compatible AI workspace is required for automatic tool calls.
+
 ## Reproduce the live check without paying
 
-Call `verify_live_state` at the [remote MCP endpoint](https://creatordeskai.com/mcp), or run the two free-tier requests below. They send no wallet signature, never follow redirects, and stop if the free tier returns a non-200 status (including an x402 quote).
+Compare expected text with the same public page using REST.
+
+Run these requests **one at a time** with curl 7.76 or newer. Each uses one free check when accepted. Stop if the API response is not HTTP 200. A 402 response is a quote. Neither example authorizes payment.
 
 ```sh
-curl --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
+curl -q --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
   -H 'Content-Type: application/json' \
   --data '{"target_url":"https://example.com/","preset":"http_healthy","checks":[{"type":"output_contains","expected":"Example Domain"}]}'
 
-curl --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
+curl -q --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state \
   -H 'Content-Type: application/json' \
   --data '{"target_url":"https://example.com/","preset":"http_healthy","checks":[{"type":"output_contains","expected":"VLS_EXAMPLE_RELEASE_MARKER_7B4F9"}]}'
 ```
 
-The first check should return `PASS`; the second should return `FAIL` even though the target returns HTTP 200. If the target or network changes, treat the observed response as authoritative. See the [machine-readable proof](evidence/verify-live-state.json) for what was observed and what is not proven. Customer receipts are private by default.
+Read the JSON `verdict` even when curl succeeds. Expect `PASS` for “Example Domain” and `FAIL` for the absent release marker. On `HALT_AND_RECHECK`, the evidence is inconclusive. Resolve the gap before proceeding. If the target or network changes, treat the observed response as authoritative. See the [machine-readable proof](evidence/verify-live-state.json) for what was observed and what is not proven. Customer receipts are private by default.
 
 ## GitHub Actions CI/CD Gate
 
 Place this step **after your deployment step**. Replace the URL with your public release or health endpoint. The action runs on Node 24 and uses its built-in fetch. No npm install is needed for the action. Pin the action to a reviewed commit SHA in production.
 
 ```yaml
-- uses: creatordeskai-prog/verify-live-state@main
+- uses: creatordeskai-prog/verify-live-state@v1.0.0
   id: verify
   with:
     target_url: https://your-app.example/health
@@ -55,3 +98,34 @@ For live GitHub Actions run status, install the [verification workflow example](
 - [Business Website Facts](examples/business-website-facts/README.md): try a free static sample of website audit signals. The sample does not inspect a live site; the existing live audit is paid separately.
 
 These are runnable examples with local tests, not new hosted endpoints or registered MCP tools. For maintainers, the [agent tool launch checklist](docs/agent-tool-launch-checklist.md) covers validation and release evidence.
+
+## Review a draft before handoff (opt-in SDK workflow)
+
+This source checkout adds a host-controlled workflow for one job, drafting two facts from the [Agent Repair Loop manifest](https://creatordeskai.com/repair-loop/product.json). The workflow command is a 1.1.0 SDK candidate pending npm release. The published 1.0.0 bridge and the GitHub Action do not run it.
+
+Try the offline fixture with Node 20 or later from this checkout. Read both numbered lines and the rules below before running the scripted approval.
+
+```sh
+request='1. Quote the published repair rule.
+2. State whether the free demo requires an account.'
+draft='{"quote":"Do not call work done until independent evidence meets the declared checks.","accountRequired":false}'
+printf 'APPROVE\nduring %s\nafter %s\n' "$draft" "$draft" | node index.mjs workflow "$request"
+```
+
+The expected fixture result is `FIXTURE_MATCH`, `done:false`, exit 1. After installing a local tarball, use `verify-live-state workflow "$request"` instead of the Node command. With no subcommand the bin still starts the MCP bridge.
+
+1. **Before** — The trusted host supplies the original request independently, exactly as above. Review the preview, including the full quote at `/rule` and Boolean false at `/free/account_required`. Only the operator controls stdin and approval. Appending a third line, `3. Send the release note.`, keeps that obligation visible and blocks completion. Other wording is unsupported. This command cannot infer missing requirements from prose.
+2. **During** — Enter `during ` followed by the JSON draft. Try changing false to true. A wrong draft pauses review. With matching evidence you may correct it with another during line, up to three checkpoints in total. Each live checkpoint reads again.
+3. **After** — Enter `after ` followed by the final JSON draft. Final review reads again and reports evidence and delivery separately. Withhold the draft unless the single final result has `done:true` (exit 0). Use only its returned draft. Missing fields, changed facts or unsupported work block handoff. Exit 2 indicates invalid input or approval. Nothing sends, publishes or deploys.
+
+**Optional public reads** require appending `--live-free` after the request and separately typing `APPROVE FREE` after review. Each review makes one direct manifest GET and one anonymous Verify v1 POST with two fixed checks (literal text and JSON value). Budget up to four free checks. No draft, key or original request is sent. Quota, payment challenges and unavailable evidence stop the run. Verify does not echo the operands, so the host also compares the two exact source fields. It requires a new receipt within the request window and a review lasting at most 30 seconds. Clock skew or unsupported JSON encoding can block review. This checks public responses at observation time. It cannot establish authorship, publication or delivery, and does not independently verify a signature.
+
+In a trusted host, import `prepareWorkflow` from `@creatordeskai/verify-live-state/workflow.mjs`. Pass the original text, ordered IDs `['quote','accountRequired']` (append `'email'` for the third line), and mode `'fixture'` or `'live'`. Show the frozen `job.preview` and call `job.start(job.preview)` only after explicit approval. Await `job.checkpoint(draft)` and then `job.finish(finalDraft)`. Keep this object, the runtime and the release decision outside the model's control. Give the worker only the drafting task. A fresh run needs fresh approval. This is in-memory enforcement in your own application only.
+
+### SDK release check for maintainers
+
+Keep the Marketplace Action, remote MCP registration and default bridge identity at their existing versions. The npm package version covers the added local command only.
+
+After review and explicit release approval, run `node --test tests/*.test.mjs` and `npm pack --offline --ignore-scripts` from the approved tree. Check the archive against the reviewed digest and install that tarball in a clean directory with scripts disabled. Run the fixture above and confirm the default bridge still lists only the two verification tools. Stop if the archive differs or if 1.1.0 already exists.
+
+An authorized npm maintainer can then publish the verified tarball with public access using the existing package policy. Confirm the registry version, integrity and clean installed fixture before updating installation guidance. This SDK release does not require a Marketplace release or a service deployment.

@@ -1,0 +1,21 @@
+name: Verify n8n public gate offline
+on:
+  pull_request:
+    paths:
+      - 'examples/n8n/**'
+      - 'tests/n8n-public-gate.test.mjs'
+      - '.github/workflows/test-n8n-public-gate.yml'
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/n8n-public-gate.test.mjs

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "task_id": "EXAMPLE-OWNER-RELEASE",
+  "target_url": "https://your-public-app.example/version.json",
+  "approved_at": "2026-12-25T12:00:00Z",
+  "expires_at": "2026-12-25T13:00:00Z",
+  "obligations": [
+    {
+      "id": "release",
+      "kind": "public_json_release",
+      "expected": "APPROVED_CI_ARTIFACT"
+    }
+  ]
+}

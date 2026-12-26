@@ -1,0 +1,17 @@
+name: GitLab CI public evidence example fixtures
+on:
+  pull_request:
+    paths:
+      - 'examples/gitlab-ci/**'
+      - '.github/workflows/test-gitlab-ci-gate-example.yml'
+permissions:
+  contents: read
+jobs:
+  offline-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s examples/gitlab-ci -p 'test_*.py' -v

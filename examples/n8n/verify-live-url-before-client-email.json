@@ -1,5 +1,5 @@
 {
-  "name": "Verify Live URL Before Sending Client Email (Dry Run)",
+  "name": "Verify Public Page Before Continuing (Dry Run)",
   "nodes": [
     {
       "name": "How to run",
@@ -11,9 +11,9 @@
         -40
       ],
       "parameters": {
-        "content": "## Verify before sending a client email\nImport this JSON and click **Execute Workflow**. This example checks HTTP 200 and the expected HTML title on an owned public fixture. It deliberately does not read or send email, accept user-supplied URLs, or call an AI model.\n\nThe HTTP Request node calls the read-only MCP tool directly. An evidence PASS only makes the run ready for human review. Missing, malformed, payment-required, or stale responses halt. The limited anonymous trial requires no credentials.",
-        "width": 850,
-        "height": 300
+        "content": "## Verify a public page before continuing\nImport JSON, keep inactive, and run manually. The default checks example.com for HTTP 200 and the exact words Example Domain. Only edit the two constants in Choose public check, using a public HTTPS link and public words; never use private data. This workflow calls the anonymous REST check directly, not MCP, and never pays or attempts an email or other action. FAIL, unavailable, malformed, 402 or 429 stop; a fresh matching PASS reaches the final no-op for human review. The result does not independently verify a receipt signature.",
+        "width": 1150,
+        "height": 290
       }
     },
     {
@@ -28,30 +28,50 @@
       "parameters": {}
     },
     {
-      "name": "Check the public client page",
-      "id": "c683e016-dc13-5551-ada7-6f9a683c9b78",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "name": "Choose public check",
+      "id": "8a31b28b-6229-4fa5-9c14-7a83ba65a8a0",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         260,
         320
       ],
       "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Edit only these two constants. No AI input, webhook, credentials, or private URLs.\nconst target = 'https://example.com/';\nconst words = 'Example Domain';\nfunction validTarget(value) {\n  // Small, intentionally restrictive canonical URL subset. The server enforces DNS/SSRF safety.\n  // No Node module or URL global required in the n8n Code sandbox.\n  if (typeof value !== 'string' || value.length > 2048) return false;\n  const m=/^https:\\/\\/([a-z0-9.-]+)(\\/[A-Za-z0-9._~!$&'()+,;=:@/-]*)$/.exec(value);\n  if (!m) return false;\n  const labels=m[1].split('.');\n  if(labels.length<2 || labels.some(x=>!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x))) return false;\n  if(!/^[a-z]{2,63}$/.test(labels.at(-1)) || ['local','localhost','internal','test','invalid','example','onion'].includes(labels.at(-1))) return false;\n  if(m[2].split('/').some(x=>x==='.'||x==='..')) return false;\n  return true;\n}\nfunction validWords(value) {\n  return typeof value === 'string' && value === value.trim() && value.length > 0 && value.length <= 200 &&\n    !/[\\x00-\\x1f\\x7f]/.test(value) &&\n    !/(?:https?:\\/\\/|www\\.|[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}|\\b(?:password|passcode|secret|api[ _-]?key|token|authorization)\\b)/i.test(value) &&\n    !/(?:\\+?\\d{1,3}[ .-]?)?(?:\\(\\d{3}\\)|\\b\\d{3})[ .-]?\\d{3}[ .-]?\\d{4}\\b|\\b\\d{3}[- .]\\d{4}\\b/.test(value);\n}\nif (!validTarget(target) || !validWords(words)) throw Error('HALT_AND_RECHECK: Use one canonical public HTTPS link and short exact public words; no private data.');\nreturn [{json:{started_at_ms:Date.now(),request:{target_url:target,phase:'final',checks:[{type:'url_status',expected:200},{type:'output_contains',expected:words}]}}}];\n"
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": false
+    },
+    {
+      "name": "Check the public page",
+      "id": "c683e016-dc13-5551-ada7-6f9a683c9b78",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        320
+      ],
+      "parameters": {
         "method": "POST",
-        "url": "https://creatordeskai.com/mcp",
+        "url": "https://api.creatordeskai.com/v1/verify-live-state",
         "authentication": "none",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Accept",
-              "value": "application/json, text/event-stream"
+              "value": "application/json"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"verify_live_state\",\"arguments\":{\"phase\":\"final\",\"target_url\":\"https://creatordeskai.com/repair-loop/\",\"checks\":[{\"type\":\"url_status\",\"expected\":200},{\"type\":\"output_contains\",\"expected\":\"<title>Agent Repair Loop | Creator Desk AI</title>\"}],\"strict_bot_wall_fail\":false}}}",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
         "options": {
           "timeout": 12000,
           "redirect": {
@@ -72,17 +92,31 @@
       "retryOnFail": false
     },
     {
-      "name": "Review the email gate",
+      "name": "Stop unless fresh verified PASS",
       "id": "7e289480-89d3-51a7-9b8e-29897600de3f",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        540,
+        780,
         320
       ],
       "parameters": {
-        "jsCode": "\n// Fail closed. Do not expose raw HTTP data or credentials in the decision.\nfunction check(row,id,phase,target,types) {\n  if (!row || row.error || row.statusCode !== 200) return [null,row?.statusCode===402?'Verifier requires payment; no payment was attempted.':'Verifier did not return HTTP 200.'];\n  const body = row.body ?? row.data;\n  let m;\n  try {\n    if (typeof body !== 'string') m=body;\n    else if (body.length > 65536) throw Error('size');\n    else if (body.trimStart().startsWith('{')) m=JSON.parse(body);\n    else {\n      const replies=body.split(/\\r?\\n\\r?\\n/).map(b=>b.split(/\\r?\\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\\n')).filter(Boolean).map(s=>JSON.parse(s)).filter(x=>x?.id===id);\n      if (replies.length!==1) throw Error('reply count');\n      m=replies[0];\n    }\n  } catch (_) { return [null,'Malformed or ambiguous MCP response.']; }\n  const v=m?.result?.structuredContent;\n  if (m?.jsonrpc!=='2.0'||m.id!==id||m.error||m.result?.isError||!v||v.phase!==phase||v.target_url!==target||!['PASS','FAIL','HALT_AND_RECHECK'].includes(v.verdict)||!/^vls_[0-9a-f]{32}$/.test(v.receipt_id)) return [null,'MCP response did not match the request.'];\n  const age=Date.now()-(typeof v.checked_at_utc==='string'&&v.checked_at_utc.endsWith('Z')?Date.parse(v.checked_at_utc):NaN);\n  if (!Number.isFinite(age)||age>120000||age< -5000) return [null,'Observation is stale or timestamp invalid.'];\n  const c=v.check_results;\n  if (!Array.isArray(c)||c.length!==types.length||!c.every((x,i)=>x?.index===i&&x?.type===types[i]&&['PASS','FAIL','UNOBSERVED'].includes(x.status))) return [null,'Requested check results are missing or invalid.'];\n  if (v.verdict==='PASS'&&(v.resolved_status!==200||c.some(x=>x.status!=='PASS'))) return [null,'PASS conflicts with observed checks.'];\n  return [v,null];\n}\nfunction summary(v){return v?.check_results.map(c=>({type:c.type,status:c.status}))??[];}\n\nconst [v, error]=check($input.first().json,11,'final',\"https://creatordeskai.com/repair-loop/\",['url_status','output_contains']);\nconst verdict=v?.verdict??'HALT_AND_RECHECK';\nreturn [{json:{workflow:'client_email_dry_run',verdict,target_url:\"https://creatordeskai.com/repair-loop/\",checked_at_utc:v?.checked_at_utc??null,ready_for_human_review:verdict==='PASS',action_performed:false,checks:summary(v),note:error??(verdict==='PASS'?'Status and title match. Independently review the email draft and recipients.':'Do not send based on this run. Review the missing or failed checks.')}}];\n"
-      }
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One valid fresh provider PASS is the only path to the next node.\n// No credentials, payment fallback, automatic action, or receipt-signature verification.\nconst stop = note => { throw Error('HALT_AND_RECHECK: '+note); };\nconst all=$input.all();\nif (!Array.isArray(all) || all.length !== 1) stop('Expected one verifier response.');\nconst row=all[0]?.json;\nif (!row || row.error || row.statusCode!==200) {\n  if (row?.statusCode===402) stop('Payment required. No payment was attempted.');\n  if (row?.statusCode===429) stop('Free quota or rate limit reached. Stop and try another day.');\n  stop('No successful verifier response. Nothing marked done.');\n}\nconst chosen=$('Choose public check').first()?.json;\nconst request=chosen?.request;\nconst checks=request?.checks;\nif (request?.phase!=='final' || typeof request.target_url!=='string' || !Array.isArray(checks) || checks.length!==2 ||\n    checks[0]?.type!=='url_status' || checks[0]?.expected!==200 || checks[1]?.type!=='output_contains' ||\n    typeof checks[1]?.expected!=='string' || !Number.isFinite(chosen.started_at_ms)) stop('Original request is missing or invalid.');\n\n// Reject duplicate JSON member names and overly nested/large replies; parse text only.\nfunction parseUnique(text) {\n  if (typeof text!=='string' || text.length>65536) throw Error('body');\n  const data=JSON.parse(text), stack=[];\n  for (const m of text.matchAll(/\"(?:[^\"\\\\]|\\\\.)*\"|[{}\\[\\]]/g)) {\n    const token=m[0];\n    if (token==='{'||token==='[') {if(stack.length>=64) throw Error('depth');stack.push(new Set());}\n    else if(token==='}'||token===']') stack.pop();\n    else {\n      let i=m.index+token.length;\n      while(i<text.length && /\\s/.test(text[i])) i++;\n      if(text[i]!==':') continue;\n      const key=JSON.parse(token), seen=stack.at(-1);\n      if(!seen || seen.has(key)) throw Error('duplicate');\n      seen.add(key);\n    }\n  }\n  return data;\n}\nlet data;\ntry {\n  const contentType=row.headers?.['content-type']??row.headers?.['Content-Type'];\n  if(typeof contentType!=='string' || !/^application\\/json(?:\\s*;|$)/i.test(contentType)) throw Error('media type');\n  data=parseUnique(row.body);\n} catch { stop('Malformed or ambiguous verifier response.'); }\nif(!data || typeof data!=='object' || Array.isArray(data)) stop('Invalid verifier response.');\nconst {verdict,receipt_id:id,receipt_url,checked_at_utc:time,phase,target_url,resolved_status:code,check_results:results}=data;\nif(target_url!==request.target_url || phase!=='final' || !/^vls_[0-9a-f]{32}$/.test(id??'') ||\n   receipt_url!=='https://creatordeskai.com/verify/'+id || typeof time!=='string' ||\n   !/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{3})?Z$/.test(time) ||\n   !Number.isFinite(Date.parse(time)) || new Date(time).toISOString().slice(0,19)!==time.slice(0,19) ||\n   !(code===null||(Number.isInteger(code)&&code>=100&&code<=599)) || data.drift_detected!==null ||\n   !Array.isArray(results)||results.length!==2 ||\n   results.some((r,i)=>r?.index!==i||r.type!==checks[i].type||!['PASS','FAIL','UNOBSERVED'].includes(r.status))) stop('Response does not match the requested check.');\nconst now=Date.now(), observed=Date.parse(time);\nif (chosen.started_at_ms>now+5000 || now-chosen.started_at_ms>120000 || observed<chosen.started_at_ms-5000 || observed>now+5000 || now-observed>120000) stop('Observation is stale or outside this run.');\nconst expected=results.some(r=>r.status==='UNOBSERVED')?'HALT_AND_RECHECK':results.some(r=>r.status==='FAIL')?'FAIL':'PASS';\nif (verdict!==expected ||\n    (results[0].status==='PASS'&&code!==200) ||\n    (results[0].status==='FAIL'&&(code===200||code===null)) ||\n    (results[0].status!=='PASS'&&results[1].status!=='UNOBSERVED')) stop('Conflicting or incomplete evidence.');\nif (verdict==='FAIL') throw Error('FAIL: Expected public evidence did not match. This workflow stopped.');\nif (verdict!=='PASS') stop('Not all evidence could be checked. This workflow stopped.');\nreturn [{json:{verdict:'PASS',ready_for_human_review:true,action_performed:false,target_url:target_url,checked_at_utc:time,receipt_id:id,checks:results.map(r=>({type:r.type,status:r.status})),note:'Public status and selected text matched. Review before any separate action. This does not prove email or a whole task; this dry run does not independently verify the receipt signature.'}}];\n"
+      },
+      "onError": "stopWorkflow",
+      "retryOnFail": false
+    },
+    {
+      "name": "PASS - human review only",
+      "id": "8a31b28b-6229-4fa5-9c14-7a83ba65a8a1",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        320
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
@@ -90,18 +124,40 @@
       "main": [
         [
           {
-            "node": "Check the public client page",
+            "node": "Choose public check",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check the public client page": {
+    "Choose public check": {
       "main": [
         [
           {
-            "node": "Review the email gate",
+            "node": "Check the public page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the public page": {
+      "main": [
+        [
+          {
+            "node": "Stop unless fresh verified PASS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stop unless fresh verified PASS": {
+      "main": [
+        [
+          {
+            "node": "PASS - human review only",
             "type": "main",
             "index": 0
           }
@@ -118,6 +174,6 @@
     "saveDataErrorExecution": "none",
     "saveDataSuccessExecution": "none"
   },
-  "versionId": "1a3937ef-0e43-516e-8afa-f9e740376648",
+  "versionId": "8a31b28b-6229-4fa5-9c14-7a83ba65a8a2",
   "tags": []
 }

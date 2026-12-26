@@ -1,0 +1,87 @@
+// Copy the complete script into one Code by Zapier JavaScript ACTION in a draft.
+// Operator edits these two constants only. Do not map untrusted trigger data.
+const target = 'https://example.com/';
+const words = 'Example Domain';
+const endpoint='https://api.creatordeskai.com/v1/verify-live-state';
+const cap=65536;
+const stop=note=>{throw Error('HALT_AND_RECHECK: '+note)};
+function safeTarget(value){
+ if(typeof value!=='string'||value.length>2048||/[?#\\\s]/.test(value))return false;
+ try{const u=new URL(value);return u.href===value&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.hostname.includes('.')&&!u.hostname.endsWith('.')&&!/^(?:\d+\.){3}\d+$/.test(u.hostname)&&! /\.(?:local|localhost|internal|test|invalid|example|onion)$/.test(u.hostname)}catch{return false}
+}
+function safeWords(value){
+ return typeof value==='string'&&value===value.trim()&&value.length>0&&value.length<=200&&!/[\x00-\x1f\x7f]/.test(value)&&!/(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:password|passcode|secret|api[ _-]?key|token|authorization)\b)/i.test(value)&&!/(?:\+?\d{1,3}[ .-]?)?(?:\(\d{3}\)|\b\d{3})[ .-]?\d{3}[ .-]?\d{4}\b|\b\d{3}[- .]\d{4}\b/.test(value)
+}
+if(!safeTarget(target)||!safeWords(words))stop('Use a canonical public HTTPS URL and short literal public words, not private data.');
+const request={target_url:target,phase:'final',checks:[{type:'url_status',expected:200},{type:'output_contains',expected:words}]};
+function parseUnique(text){
+ const data=JSON.parse(text),stack=[];
+ for(const m of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)){
+  const token=m[0];
+  if(token==='{'||token==='['){if(stack.length>=64)throw Error('depth');stack.push(new Set())}
+  else if(token==='}'||token===']')stack.pop();
+  else{
+   let i=m.index+token.length;
+   while(i<text.length&&/\s/.test(text[i]))i++;
+   if(text[i]!==':')continue;
+   const key=JSON.parse(token),seen=stack.at(-1);
+   if(!seen||seen.has(key))throw Error('duplicate');
+   seen.add(key);
+  }
+ }
+ return data;
+}
+function iso(value){
+ if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value))return NaN;
+ const ms=Date.parse(value);
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,19)===value.slice(0,19)?ms:NaN;
+}
+// Bounded read supports Web ReadableStream and Node fetch async iterable.
+// Do not fall back to an unbounded text() call.
+async function rawBody(response,controller){
+ const declared=response.headers.get('content-length');
+ if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>cap))throw Error('length');
+ const stream=response.body,chunks=[];let size=0;
+ function append(value){
+  if(typeof value==='string'||!ArrayBuffer.isView(value))throw Error('bytes');
+  const bytes=Buffer.from(value.buffer,value.byteOffset,value.byteLength);
+  size+=bytes.length;
+  if(size>cap){controller.abort();throw Error('cap')}
+  chunks.push(Buffer.from(bytes));
+ }
+ if(stream&&typeof stream.getReader==='function'){
+  const reader=stream.getReader();
+  try{for(;;){const {done,value}=await reader.read();if(done)break;append(value)}}catch(e){try{await reader.cancel()}catch{}throw e}finally{reader.releaseLock()}
+ }else if(stream&&typeof stream[Symbol.asyncIterator]==='function'){
+  for await(const chunk of stream)append(chunk);
+ }else throw Error('No bounded response stream.');
+ return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size));
+}
+const started=Date.now(), controller=new AbortController();
+let response,data;
+const timer=setTimeout(()=>controller.abort(),12000);
+try{
+ try{
+  response=await fetch(endpoint,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(request),credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+ }catch{stop('Verifier network error or timeout. No evidence was accepted.')}
+ if(!response||response.redirected||response.url!==endpoint)stop('Unexpected verifier response origin.');
+ if(response.status===402)stop('Payment required. No payment was attempted.');
+ if(response.status===429)stop('Quota or rate limit. Stop without retry.');
+ if(response.status!==200)stop('Verifier did not return HTTP 200.');
+ const media=response.headers?.get?.('content-type');
+ if(typeof media!=='string'||!/^application\/json(?:\s*;|$)/i.test(media))stop('Unexpected verifier media type.');
+ try{data=parseUnique(await rawBody(response,controller))}catch{stop('Malformed, oversized, duplicate-key or unavailable JSON.')}
+}finally{clearTimeout(timer);controller.abort()}
+if(!data||typeof data!=='object'||Array.isArray(data))stop('Invalid verifier summary.');
+const {verdict,receipt_id:id,receipt_url,phase,target_url,checked_at_utc:time,resolved_status:code,check_results:rows}=data;
+const now=Date.now(),when=iso(time);
+if(target_url!==target||phase!=='final'||!/^vls_[0-9a-f]{32}$/.test(id??'')||receipt_url!=='https://creatordeskai.com/verify/'+id||
+   !Number.isFinite(when)||when<started-5000||when>now+5000||now-when>120000||now-started>120000||data.drift_detected!==null||
+   !(code===null||(Number.isInteger(code)&&code>=100&&code<=599))||!Array.isArray(rows)||rows.length!==2||
+   rows.some((r,i)=>r?.index!==i||r.type!==request.checks[i].type||!['PASS','FAIL','UNOBSERVED'].includes(r.status)))stop('Response does not match this fresh requested check.');
+const aggregate=rows.some(r=>r.status==='UNOBSERVED')?'HALT_AND_RECHECK':rows.some(r=>r.status==='FAIL')?'FAIL':'PASS';
+if(verdict!==aggregate||(rows[0].status==='PASS'&&code!==200)||(rows[0].status==='FAIL'&&(code===null||code===200))||(rows[0].status!=='PASS'&&rows[1].status!=='UNOBSERVED'))stop('Conflicting evidence.');
+if(verdict==='FAIL')throw Error('FAIL: Expected public evidence did not match. No continuation.');
+if(verdict!=='PASS')stop('Not all evidence could be checked. No continuation.');
+// One scalar output, not a list of items. No downstream action or payment.
+return {verdict:'PASS',ready_for_human_review:true,action_performed:false,target_url:target,checked_at_utc:time,receipt_id:id,check_count:2,note:'Public status and selected exact words matched. Human review only; no whole-task completion or independent receipt-signature verification.'};

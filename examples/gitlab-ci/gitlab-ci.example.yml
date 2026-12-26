@@ -1,0 +1,22 @@
+# Copy-only example. Commit reviewed script/config at examples/gitlab-ci/ in your own repository.
+# This sample launches no deploy, merge or MR pipeline. Use only an approved protected project.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+stages: [verify]
+verify_public_text:
+  stage: verify
+  image: python:3.12-slim
+  inherit:
+    default: false
+    variables: false
+  cache: []
+  allow_failure: false
+  retry: 0
+  timeout: 1 minute
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+  script:
+    - python3 -I examples/gitlab-ci/verify_public_gate.py

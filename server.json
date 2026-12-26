@@ -2,10 +2,10 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.creatordeskai-prog/verify-live-state",
   "title": "Verify Live State",
-  "description": "Verify explicit public HTTPS checks and retrieve private signed evidence receipts.",
+  "description": "Check explicit public HTTPS requirements and receive scoped proof summaries. Owner-scoped receipt retrieval requires the separate authenticated endpoint.",
   "version": "1.0.0",
   "websiteUrl": "https://creatordeskai.com",
   "repository": {"url":"https://github.com/creatordeskai-prog/verify-live-state","source":"github"},
   "icons": [{"src":"https://raw.githubusercontent.com/creatordeskai-prog/verify-live-state/f1e431f03dbf00f6baa640b5eb239ee43dcd60ae/docs/assets/verify-live-state-192.png","mimeType":"image/png","sizes":["192x192"]}],
-  "remotes":[{"type":"streamable-http","url":"https://creatordeskai.com/mcp"}]
+  "remotes":[{"type":"streamable-http","url":"https://api.creatordeskai.com/mcp/verify-live-state"}]
 }

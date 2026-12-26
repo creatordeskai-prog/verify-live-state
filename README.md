@@ -20,8 +20,8 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 | --- | --- |
 | Check for specific text on a public page | [Compare two REST results](#reproduce-the-live-check-without-paying) using curl. The same HTTP 200 page can pass one check and fail the other. |
 | Check a release after deployment | Use the [GitHub Marketplace Action v1.0.0](https://github.com/marketplace/actions/verify-live-state). [Configure the gate](#github-actions-cicd-gate) with a marker from your build. |
-| Connect an agent with Streamable HTTP | Add the shared MCP server at `https://creatordeskai.com/mcp`. It also advertises other tools. |
-| Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server. |
+| Connect an agent with Streamable HTTP | Add the live free public MCP server at `https://api.creatordeskai.com/mcp/verify-live-state`. Use the separate authenticated shared endpoint for owner-scoped receipts. |
+| Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server in the published 1.0.0 version. The unreleased source checkout uses the dedicated public endpoint for anonymous checks. |
 
 A dedicated verification-only remote endpoint is not available here. Your host must call the tool and decide whether to continue.
 
@@ -41,7 +41,7 @@ npx -y @creatordeskai/verify-live-state@1.0.0
 
 This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/developers/#install).
 
-To run from this repository instead: `npm install --ignore-scripts && node index.mjs`.
+To run from this repository instead: `npm install --ignore-scripts && node index.mjs`. This source candidate uses the dedicated public MCP for anonymous calls; supplying a valid developer key retains the authenticated shared endpoint. No automatic fallback, payment, or private-account access. The npm release is unchanged.
 
 The two verification tools are `verify_live_state` and `verify_receipt`. Anonymous access is free for 15 checks per IP per UTC day; a free GitHub-verified developer key gives 100 checks per UTC day. The bridge never pays an x402 quote.
 
@@ -124,7 +124,7 @@ In a trusted host, import `prepareWorkflow` from `@creatordeskai/verify-live-sta
 
 ### SDK release check for maintainers
 
-Keep the Marketplace Action, remote MCP registration and default bridge identity at their existing versions. The npm package version covers the added local command only.
+Keep the Marketplace Action release independent of the npm package. The current source changes the anonymous bridge destination; inspect the dedicated remote registration separately before any authorized publication. The 1.1.0 package is an unreleased source candidate.
 
 After review and explicit release approval, run `node --test tests/*.test.mjs` and `npm pack --offline --ignore-scripts` from the approved tree. Check the archive against the reviewed digest and install that tarball in a clean directory with scripts disabled. Run the fixture above and confirm the default bridge still lists only the two verification tools. Stop if the archive differs or if 1.1.0 already exists.
 

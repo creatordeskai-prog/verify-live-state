@@ -1,0 +1,18 @@
+{
+  "name": "creator-desk-ai",
+  "owner": {
+    "name": "Creator Desk AI",
+    "email": "hello@creatordeskai.com"
+  },
+  "metadata": {
+    "description": "Opt-in accountability plugins by Creator Desk AI",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "verify-accountability",
+      "source": "./plugins/verify-accountability",
+      "description": "Human chooses Install in the host plugin manager; Always rule and public evidence tool. Enforcement and real host test pending."
+    }
+  ]
+}

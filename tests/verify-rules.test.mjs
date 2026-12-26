@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const doc=read('docs/verify-rules.md'), readme=read('README.md');
+const block=doc.match(/\x60\x60\x60text\n([\s\S]+?)\n\x60\x60\x60/)?.[1];
+test('exactly one portable block fits minimum documented ChatGPT input limit',()=>{assert.ok(block);assert.ok(block.length<1500);assert.equal((doc.match(/\x60\x60\x60text/g)||[]).length,1);assert.ok(doc.includes(block.length+' characters'));});
+test('four ordered stages preserve entire promise',()=>{let i=-1;for(const x of ['START:','WORK:','END:','LEARN:']){const next=block.indexOf(x);assert.ok(next>i);i=next;}assert.match(block,/every requested item/);assert.match(block,/never omit or weaken/);assert.match(block,/re-read the original list/);});
+test('actual evidence, three scoped verdicts and no false whole completion',()=>{for(const phrase of ['Independently read back fresh evidence','actually call it','Never invent a run, receipt or result','Confirmed (evidence matches)','Not done (evidence contradicts)',"Couldn't check (evidence missing/unavailable)",'do not say the whole task is done'])assert.ok(block.includes(phrase),phrase);});
+test('opt-in local learning only, no unsupported memory or permissions',()=>{for(const phrase of ['explicit opt-in','minimal local checklist improvements','edit or delete','If local memory isn\'t available','Never save secrets','never bypass permissions','Stop on a payment challenge'])assert.ok(block.includes(phrase),phrase);});
+test('four host entry points and reversible removal, no unverified install claims',()=>{for(const phrase of ['| ChatGPT |','| Claude |','| Gemini |','| Any configurable agent |','How to remove','No integrated host was installed','A prompt doesn\'t install or enforce Verify'])assert.ok(doc.includes(phrase),phrase);});
+test('scope and signed proof separation',()=>{for(const phrase of ['public HTTPS pages and public JSON data only','cannot currently verify private mail','not a Verify-signed receipt','host evidence, not a Verify receipt','no authorized mailbox evidence was read','Do not send an email just to make a check true'])assert.ok(doc.includes(phrase),phrase);assert.doesNotMatch(doc,/verify_start_task|verify_finish_task|\/mcp\/verify-live-state|@v1\.0\.0/);});
+test('README links to one canonical pack',()=>assert.match(readme,/\[Make your AI prove it: universal Verify rules pack\]\(docs\/verify-rules\.md\)/));

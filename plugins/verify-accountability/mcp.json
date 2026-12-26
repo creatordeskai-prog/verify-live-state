@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "verify-live-state": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@creatordeskai/verify-live-state@1.0.0"
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+name: Verify accountability plugin install
+on:
+  pull_request:
+    paths:
+      - '.cursor-plugin/marketplace.json'
+      - 'plugins/verify-accountability/**'
+      - 'tests/verify-accountability-plugin.test.mjs'
+      - '.github/workflows/test-verify-accountability-plugin.yml'
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/verify-accountability-plugin.test.mjs

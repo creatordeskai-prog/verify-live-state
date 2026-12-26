@@ -1,0 +1,36 @@
+name: Test public Verify bridge route offline
+on:
+  pull_request:
+    paths:
+      - 'bridge.mjs'
+      - 'index.mjs'
+      - 'package.json'
+      - 'server.json'
+      - 'tests/public-bridge-route.test.mjs'
+      - 'tests/fixtures/bridge-network.mjs'
+      - '.github/workflows/test-public-bridge-route.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'bridge.mjs'
+      - 'index.mjs'
+      - 'package.json'
+      - 'server.json'
+      - 'tests/public-bridge-route.test.mjs'
+      - 'tests/fixtures/bridge-network.mjs'
+      - '.github/workflows/test-public-bridge-route.yml'
+permissions:
+  contents: read
+jobs:
+  bridge-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/public-bridge-route.test.mjs

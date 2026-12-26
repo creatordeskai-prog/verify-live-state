@@ -17,7 +17,10 @@ const local = new Server(id, {
   instructions: "Checks known public HTTPS endpoints against explicit requirements. A receipt is scoped evidence, not authorization to act. This bridge never signs or pays an x402 quote.",
 });
 const tools = new Set(["verify_live_state", "verify_receipt"]);
-const remote = new StreamableHTTPClientTransport(new URL("https://creatordeskai.com/mcp"), {
+// The public profile rejects credentials. Keep the existing key-authenticated
+// route for owner-scoped receipts; never retry or forward a key to the public profile.
+const endpoint = key ? "https://creatordeskai.com/mcp" : "https://api.creatordeskai.com/mcp/verify-live-state";
+const remote = new StreamableHTTPClientTransport(new URL(endpoint), {
   requestInit: {redirect:"error", headers:key ? {Authorization:"Bearer "+key} : {}},
 });
 local.setRequestHandler(ListToolsRequestSchema, async (_req, {signal}) => {

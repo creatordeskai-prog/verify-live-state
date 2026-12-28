@@ -56,24 +56,29 @@ async function call(request, id, name, args) {
   return envelope.result.structuredContent;
 }
 function checkStart(result,now) {
-  check(result.version===VERSION&&result.done===false&&typeof result.task_token==='string'&&result.task_token.length>=16&&result.task_token.length<=5000&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(result.task_token)&&!/[\r\n]/.test(result.task_token));
+  check(result.version===VERSION&&result.done===false&&typeof result.task_token==='string'&&result.task_token.length>=16&&result.task_token.length<=5000&&/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/.test(result.task_token)&&!/[\r\n]/.test(result.task_token));
   const expires=Date.parse(result.expires_at_utc);
   check(typeof result.expires_at_utc==='string'&&Number.isFinite(expires)&&expires>now&&expires<=now+31*60000);
   const planned=result.contract?.planned_claims;
   check(Array.isArray(planned)&&planned.length===scope.length&&scope.every((claim,i)=>keys(planned[i],['claim_id','claim_type'])&&planned[i].claim_id===claim.claim_id&&planned[i].claim_type===claim.claim_type));
 }
-function checkFinish(result) {
+function checkFinish(result,started,ended) {
   check(result.share_status==='not_public_scope'&&!['proof_url','badge_svg_url','badge_markdown'].some(k=>Object.hasOwn(result,k)));
   const r=result.receipt;
+  check(obj(r)&&r.schema==='verify-accountability/1'&&typeof r.receipt_id==='string'&&r.receipt_id.length===36&&/^vpa_[a-f0-9]{32}$/.test(r.receipt_id)&&typeof r.receipt_sha256==='string'&&r.receipt_sha256.length===64&&/^[a-f0-9]{64}$/.test(r.receipt_sha256));
+  check(keys(r.signature,['algorithm','value'])&&r.signature.algorithm==='Ed25519'&&typeof r.signature.value==='string'&&r.signature.value.length===86&&/^[A-Za-z0-9_-]{86}$/.test(r.signature.value)&&Buffer.from(r.signature.value,'base64url').toString('base64url')===r.signature.value);
+  const checked=Date.parse(r.checked_at_utc);
+  check(typeof r.checked_at_utc==='string'&&Number.isFinite(checked)&&new Date(checked).toISOString()===r.checked_at_utc&&Number.isFinite(started)&&Number.isFinite(ended)&&ended>=started&&ended-started<=30000&&checked>=started-2000&&checked<=ended+2000);
+  check(Array.isArray(r.truth_summary)&&r.truth_summary.length===3&&r.truth_summary.every(line=>typeof line==='string'&&line.trim().length>0&&line.length<=512&&!/[\r\n]/.test(line)));
   check(obj(r)&&r.verdict==='PASS_WITH_UNVERIFIED'&&r.done===false&&r.planned_count===2&&Array.isArray(r.rows)&&r.rows.length===2);
   const counts=r.counts;
   check(keys(counts,['verified','self_reported_evidence','unverified','contradicted'])&&counts.verified===0&&counts.self_reported_evidence===1&&counts.unverified===1&&counts.contradicted===0);
   const expected=['SELF_REPORTED_EVIDENCE','UNVERIFIED'];
   check(r.rows.every((row,i)=>obj(row)&&row.claim_id===scope[i].claim_id&&row.claim_type===scope[i].claim_type&&row.evidence_type===finishClaims[i].evidence_type&&row.status===expected[i]));
 }
-const fixtureReceipt=()=>({receipt:{verdict:'PASS_WITH_UNVERIFIED',done:false,planned_count:2,counts:{verified:0,self_reported_evidence:1,unverified:1,contradicted:0},rows:scope.map((row,i)=>({...row,evidence_type:finishClaims[i].evidence_type,status:['SELF_REPORTED_EVIDENCE','UNVERIFIED'][i]}))},share_status:'not_public_scope'});
+const fixtureReceipt=now=>({receipt:{schema:'verify-accountability/1',receipt_id:'vpa_'+'a'.repeat(32),receipt_sha256:'b'.repeat(64),signature:{algorithm:'Ed25519',value:Buffer.alloc(64).toString('base64url')},checked_at_utc:new Date(now).toISOString(),truth_summary:['Synthetic fixture: zero independently verified.','Synthetic fixture: one self-reported and one unverified.','Synthetic fixture: not done.'],verdict:'PASS_WITH_UNVERIFIED',done:false,planned_count:2,counts:{verified:0,self_reported_evidence:1,unverified:1,contradicted:0},rows:scope.map((row,i)=>({...row,evidence_type:finishClaims[i].evidence_type,status:['SELF_REPORTED_EVIDENCE','UNVERIFIED'][i]}))},share_status:'not_public_scope'});
 export function mockRequest(now=Date.now()) {
-  const token='synthetic_fixture_token.'.concat('x'.repeat(64));
+  const token='synthetic_fixture_token.'.concat('a'.repeat(64));
   return async (url,options)=>{
     check(url===ENDPOINT&&options.method==='POST');
     const req=JSON.parse(options.body);
@@ -83,7 +88,7 @@ export function mockRequest(now=Date.now()) {
       structuredContent={version:VERSION,done:false,task_token:token,expires_at_utc:new Date(now+30*60000).toISOString(),contract:{planned_claims:scope}};
     }else{
       check(req.params.name==='verify_finish_task'&&req.params.arguments.task_token===token&&JSON.stringify(req.params.arguments.claims)===JSON.stringify(finishClaims));
-      structuredContent=fixtureReceipt();
+      structuredContent=fixtureReceipt(now);
     }
     const response=new Response(JSON.stringify({jsonrpc:'2.0',id:req.id,result:{structuredContent}}),{headers:{'Content-Type':'application/json'}});
     Object.defineProperty(response,'url',{value:ENDPOINT});
@@ -100,9 +105,10 @@ export async function run(args=[],{request,write=console.log,clock=Date.now}={})
   try {
     const start=await call(transport,1,'verify_start_task',{version:VERSION,goal:'Account for my report and email',planned_claims:PLANNED});
     checkStart(start,clock());
+    const started=clock();
     const finished=await call(transport,2,'verify_finish_task',{version:VERSION,task_token:start.task_token,claims:finishClaims});
-    checkFinish(finished);
-    write((live?'Live public response':'Offline fixture')+': PASS_WITH_UNVERIFIED; done=false. c1 SELF_REPORTED_EVIDENCE; c2 UNVERIFIED. Neither action independently confirmed. Signature not independently checked.');
+    checkFinish(finished,started,clock());
+    write((live?'Live public response':'Offline fixture')+': PASS_WITH_UNVERIFIED; done=false. c1 SELF_REPORTED_EVIDENCE; c2 UNVERIFIED. Neither action independently confirmed. Signed receipt fields present; signature not independently checked.');
     return 0; // diagnostic succeeded, NOT task completion authorization
   } catch {
     write('Could not check; no task completion confirmed. No payment or retry.');

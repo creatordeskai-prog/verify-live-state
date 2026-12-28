@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "Opt-in accountability plugins by Creator Desk AI",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "verify-accountability",
       "source": "./plugins/verify-accountability",
-      "description": "Human chooses Install in the host plugin manager; Always rule and public evidence tool. Enforcement and real host test pending."
+      "description": "Human chooses Install, Always rule and direct public MCP. Host enforcement and real device tests pending."
     }
   ]
 }

@@ -83,6 +83,26 @@ Place this step **after your deployment step**. Replace the URL with your public
 
 For a private receipt, pass `api_key: ${{ secrets.VLS_API_KEY }}`. A GitHub-verified key provides 100 free calls per UTC day, while an anonymous call uses the 15-per-IP daily allowance. A quota response or network failure stops the step without payment. For an independently known release marker, set `checks_json: '[{"type":"json_path_equals","target":"/release","expected":"approved-release-id"}]'` instead of a preset. The expected ID must come from your build output, not the live page being checked. Outputs are `verdict`, `receipt_id`, `receipt_url`, and `canonical_sha256` (empty for non-JSON). Default `fail_on_halt: 'true'` fails both FAIL and HALT_AND_RECHECK. Set `fail_on_halt: 'false'` only for advisory use when a later step explicitly handles HALT_AND_RECHECK. An advisory exit is not a PASS.
 
+
+### Share a public proof badge in a PR (reviewed source candidate)
+
+The new `public_proof: 'true'` input requests optional public proof links for anonymous checks. The existing v1.0.1 release and its four outputs are unchanged. Use a reviewed commit that includes this change; the new outputs require the server feature to be available. They are empty if unavailable, malformed, or when `api_key` is supplied. A badge reflects the scoped observation, not proof of every task or deployment. Only share evidence you intend to make public.
+
+```yaml
+# Add public_proof: 'true' under the existing check's with: block.
+# After the check, and only on a trusted repository workflow with PR write permission:
+- name: Comment public proof
+  if: ${{ always() && github.event_name == 'pull_request' && steps.verify.outputs.badge_markdown != '' }}
+  env:
+    GH_TOKEN: ${{ github.token }}
+    PR_NUMBER: ${{ github.event.pull_request.number }}
+    PROOF_BADGE: ${{ steps.verify.outputs.badge_markdown }}
+  shell: bash
+  run: printf '%s\n' "$PROOF_BADGE" | gh pr comment "$PR_NUMBER" --body-file -
+```
+
+Grant `pull-requests: write` only to the job that needs to post. Do not use `pull_request_target` to execute untrusted PR code or place output expressions directly in shell scripts. The comment step is optional; FAIL and HALT still stop the verification step by default. The consumer chooses whether to publish the link. Proof URLs may expire; inspect the proof page for its verification status and scope.
+
 ## README badge
 
 Add this after you wire Verify Live State into your repository. It shows adoption, not a current PASS.

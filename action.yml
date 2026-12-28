@@ -19,6 +19,9 @@ inputs:
   fail_on_halt:
     description: Fail on HALT_AND_RECHECK
     default: 'true'
+  public_proof:
+    description: Request shareable proof for anonymous public checks only (explicit opt-in)
+    default: 'false'
 outputs:
   verdict:
     description: PASS, FAIL, or HALT_AND_RECHECK
@@ -32,6 +35,12 @@ outputs:
   canonical_sha256:
     description: Canonical digest for valid JSON responses
     value: ${{ steps.verify.outputs.canonical_sha256 }}
+  proof_url:
+    description: Shareable public proof URL, or empty when unavailable
+    value: ${{ steps.verify.outputs.proof_url }}
+  badge_markdown:
+    description: Public proof badge Markdown, or empty when unavailable
+    value: ${{ steps.verify.outputs.badge_markdown }}
 runs:
   using: composite
   steps:
@@ -43,5 +52,6 @@ runs:
         VLS_CHECKS_JSON: ${{ inputs.checks_json }}
         VLS_PHASE: ${{ inputs.phase }}
         VLS_API_KEY: ${{ inputs.api_key }}
+        VLS_PUBLIC_PROOF: ${{ inputs.public_proof }}
         VLS_FAIL_ON_HALT: ${{ inputs.fail_on_halt }}
       run: node "${{ github.action_path }}/scripts/action-gate.mjs"

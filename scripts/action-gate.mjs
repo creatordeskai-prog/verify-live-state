@@ -2,6 +2,7 @@ import { appendFileSync } from 'node:fs';
 export const ENDPOINT = 'https://api.creatordeskai.com/v1/verify-live-state';
 const MAX_BODY=65536, MAX_DEPTH=64;
 const fieldNames=['receipt_id','verdict','reason','phase','target_url','resolved_status','canonical_sha256','drift_detected','checked_at_utc','receipt_url','check_results'];
+const publicFields=['proof_url','badge_svg_url','badge_markdown'];
 const rowNames=['index','type','status','reason'];
 const types=['url_status','output_contains','json_path_equals','header_contains','regex_matches','canonical_sha256_matches'];
 const presets=['http_healthy','html_content_present','json_valid'];
@@ -58,7 +59,9 @@ export function validateInputs(env){
  const key=env.VLS_API_KEY?.trim();if(key&&!/^vls_[A-Za-z0-9_-]{43}$/.test(key))error('INPUT');
  const headers={'Content-Type':'application/json','Accept':'application/json'};
  if(key)headers.Authorization='Bearer '+key;
- return {input,normalizedTarget:url.href,expectedRows:input.checks??[{type:input.preset}],headers};
+ const share=!key&&env.VLS_PUBLIC_PROOF==='true';
+ if(share)headers['X-Verify-Public-Proof']='1';
+ return {share,input,normalizedTarget:url.href,expectedRows:input.checks??[{type:input.preset}],headers};
 }
 export async function readBoundedResponse(response){
  if(!response||response.redirected!==false||response.url!==ENDPOINT)error('ORIGIN');
@@ -76,7 +79,19 @@ export async function readBoundedResponse(response){
   return parseStrict(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,total)));
  }catch(e){try{await reader.cancel()}catch{}throw e}finally{try{reader.releaseLock()}catch{}}
 }
+function safePublicOutputs(proof,verdict){
+ const url=proof.proof_url,badge=proof.badge_svg_url,markdown=proof.badge_markdown;
+ const empty={proof_url:'',badge_markdown:''};
+ if(typeof url!=='string'||url.length>4100||/[\r\n]/.test(url)||!/^https:\/\/api\.creatordeskai\.com\/proof\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(url)||badge!==url+'/badge.svg')return empty;
+ const label=verdict==='HALT_AND_RECHECK'?'UNVERIFIED':verdict;
+ const expected='[![Verified by Creator Desk — '+label+']('+badge+')]('+url+')';
+ if(markdown!==expected)return empty;
+ return {proof_url:url,badge_markdown:expected};
+}
 export function validateEvidence(proof,contract,started,ended){
+ const optional=contract.share&&plain(proof)&&publicFields.some(k=>Object.hasOwn(proof,k));
+ const shareProof=optional?proof:null;
+ if(optional)proof=Object.fromEntries(Object.entries(proof).filter(([k])=>!publicFields.includes(k)));
  if(!exact(proof,fieldNames)||proof.target_url!==contract.normalizedTarget||proof.phase!==contract.input.phase||
   !str(proof.receipt_id,36,36)||!/^vls_[a-f0-9]{32}$/.test(proof.receipt_id)||proof.receipt_url!=='https://creatordeskai.com/verify/'+proof.receipt_id||
   typeof proof.reason!=='string'||!utc(proof.checked_at_utc)||
@@ -124,7 +139,7 @@ export function validateEvidence(proof,contract,started,ended){
  // codes is conservatively rejected as nonconforming, not claimed impossible
  // from the factory implementation alone.
  if((!eligible(proof.resolved_status)||noEntity(proof.resolved_status))&&proof.canonical_sha256!==null)error('EVIDENCE');
- return {verdict,receipt_id:proof.receipt_id,receipt_url:proof.receipt_url,canonical_sha256:proof.canonical_sha256??''};
+ return {verdict,receipt_id:proof.receipt_id,receipt_url:proof.receipt_url,canonical_sha256:proof.canonical_sha256??'',...(shareProof?safePublicOutputs(shareProof,verdict):{})};
 }
 const messages={PASS:'Selected public predicates passed at check time. This is a scoped response, not independent signature proof.',FAIL:'A required public condition failed.',HALT_AND_RECHECK:'Required evidence unavailable or incomplete.',QUOTA:'Payment required or free quota exhausted. No payment attempted.',RATE:'Rate limited. No automatic retry.'};
 const clean=value=>String(value??'').replace(/[\r\n|]/g,' ').slice(0,500);
@@ -143,7 +158,10 @@ export async function run(env=process.env,request=fetch,clock=Date.now){
   }finally{clearTimeout(timer)}
  }catch(e){message=e?.message==='QUOTA'?messages.QUOTA:e?.message==='RATE'?messages.RATE:messages.HALT_AND_RECHECK}
  if(result.verdict==='HALT_AND_RECHECK'&&env.VLS_FAIL_ON_HALT==='false')message+=' Advisory only; nothing was verified.';
- if(env.GITHUB_OUTPUT)appendFileSync(env.GITHUB_OUTPUT,Object.entries(result).map(([k,v])=>k+'='+clean(v)).join('\n')+'\n');
+ if(env.GITHUB_OUTPUT){
+  const outputs={...result,proof_url:result.proof_url??'',badge_markdown:result.badge_markdown??''};
+  appendFileSync(env.GITHUB_OUTPUT,Object.entries(outputs).map(([k,v])=>k+'='+(['proof_url','badge_markdown'].includes(k)?v:clean(v))).join('\n')+'\n');
+ }
  if(env.GITHUB_STEP_SUMMARY)appendFileSync(env.GITHUB_STEP_SUMMARY,'## Verify Live State\n\n| Result | Value |\n| --- | --- |\n| Verdict | '+clean(result.verdict)+' |\n| Receipt ID | '+clean(result.receipt_id||'Unavailable')+' |\n| Details | '+message+' |\n'+(result.receipt_url?'\nPrivate receipt reference: '+result.receipt_url+'\n':''));
  if(result.verdict!=='PASS'){
   console.error('Verify Live State: '+result.verdict+' — '+message);

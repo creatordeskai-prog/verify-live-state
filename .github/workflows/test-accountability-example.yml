@@ -1,0 +1,19 @@
+name: Verify accountability example offline
+on:
+  pull_request:
+    paths: ['examples/accountability-v1/**','.github/workflows/test-accountability-example.yml','README.md']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --test examples/accountability-v1/demo.test.mjs
+      - run: node examples/accountability-v1/demo.mjs

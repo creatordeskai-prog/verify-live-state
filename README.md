@@ -19,7 +19,7 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 | What do you need? | Where to start |
 | --- | --- |
 | Check for specific text on a public page | [Compare two REST results](#reproduce-the-live-check-without-paying) using curl. The same HTTP 200 page can pass one check and fail the other. |
-| Check a release after deployment | Use the corrected Action only after the v1.0.1 release is published. [Release gate and migration notes](#github-actions-cicd-gate) with a marker from your build. |
+| Check a release after deployment | Use the published corrected Action v1.0.1. [Release gate and migration notes](#github-actions-cicd-gate) with a marker from your build. |
 | Connect an agent with Streamable HTTP | Add the live free public MCP server at `https://api.creatordeskai.com/mcp/verify-live-state`. Use the separate authenticated shared endpoint for owner-scoped receipts. |
 | Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server in the published 1.0.0 version. The unreleased source checkout uses the dedicated public endpoint for anonymous checks. |
 
@@ -69,7 +69,7 @@ Read the JSON `verdict` even when curl succeeds. Expect `PASS` for “Example Do
 
 ## GitHub Actions CI/CD Gate
 
-The published Action v1.0.0 has a false-pass defect. Do not rely on it for a completion decision. The v1.0.1 release candidate fixes this; use the example only after the corrected tag is published, or pin an independently reviewed fixed commit. See [release notes](docs/action-release-v1.0.1.md).
+The published Action v1.0.0 has a false-pass defect. Do not rely on it for a completion decision. The [published v1.0.1 release](https://github.com/creatordeskai-prog/verify-live-state/releases/tag/v1.0.1) fixes this. The [tagged acceptance run](https://github.com/creatordeskai-prog/verify-live-state/actions/runs/52236227963) passed its positive and negative checks. Use v1.0.1 or pin an independently reviewed fixed commit. See [release notes](docs/action-release-v1.0.1.md).
 
 Place this step **after your deployment step**. Replace the URL with your public release or health endpoint. The action runs on Node 24 and uses its built-in fetch. No npm install is needed for the action. Pin the action to a reviewed commit SHA in production.
 
@@ -114,6 +114,8 @@ Add this after you wire Verify Live State into your repository. It shows adoptio
 For live GitHub Actions run status, install the [verification workflow example](examples/github-action-verify.yml), then [create a workflow status badge](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge) in your repository.
 
 ## Local agent tool examples
+
+- [Task accountability without a URL](examples/accountability-v1/README.md): runnable accountability/1 start/finish example with synthetic file and email claims. Default offline; explicit opt-in tests public MCP response. Self-reported and missing evidence remain unverified; no private access or automatic completion.
 
 - [Structured Web Text](examples/structured-web-text/README.md): turn supplied Markdown into addressable sections with exact offsets and a SHA-256 digest of the input. The local CLI does not verify or fetch the source page.
 - [Grounded Docs Search](examples/grounded-docs-search/README.md): search a small catalog you supply and get matching source links and excerpts. It does not search the live web or check that excerpts are current.

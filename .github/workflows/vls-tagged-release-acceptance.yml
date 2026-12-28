@@ -1,0 +1,88 @@
+name: Verify Action v1.0.1 tagged release acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [dot-vls-action-release-acceptance-20261228]
+    paths: ['.github/workflows/vls-tagged-release-acceptance.yml']
+permissions: {}
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require first attempt and exact reviewed release tag
+        shell: bash
+        env:
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_GLOBAL: /dev/null
+        run: |
+          set -euo pipefail
+          test "$RUN_ATTEMPT" = 1
+          expected=455628a407313d1161cec0303cf12b3d8592a74e
+          refs="$(git ls-remote --exit-code https://github.com/creatordeskai-prog/verify-live-state.git 'refs/tags/v1.0.1' 'refs/tags/v1.0.1^{}')"
+          tag="$(printf '%s\n' "$refs" | awk '$2=="refs/tags/v1.0.1" {print $1}')"
+          peeled="$(printf '%s\n' "$refs" | awk '$2=="refs/tags/v1.0.1^{}" {print $1}')"
+          [[ "$tag" =~ ^[a-f0-9]{40}$ ]]
+          [[ -z "$peeled" || "$peeled" =~ ^[a-f0-9]{40}$ ]]
+          test "${peeled:-$tag}" = "$expected"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact public text is present
+        id: positive
+        uses: creatordeskai-prog/verify-live-state@v1.0.1
+        with:
+          target_url: https://example.com/
+          checks_json: '[{"type":"output_contains","expected":"Example Domain"}]'
+          phase: final
+          api_key: ''
+          fail_on_halt: 'true'
+      - name: Assert positive before allowing the next check
+        shell: bash
+        env:
+          POS_OUTCOME: ${{ steps.positive.outcome }}
+          POS_VERDICT: ${{ steps.positive.outputs.verdict }}
+          POS_ID: ${{ steps.positive.outputs.receipt_id }}
+          POS_URL: ${{ steps.positive.outputs.receipt_url }}
+        run: |
+          set -euo pipefail
+          test "$POS_OUTCOME" = success
+          test "$POS_VERDICT" = PASS
+          [[ "$POS_ID" =~ ^vls_[a-f0-9]{32}$ ]]
+          test "$POS_URL" = "https://creatordeskai.com/verify/$POS_ID"
+      - name: Exact public text is absent (required Action failure)
+        id: negative
+        continue-on-error: true
+        uses: creatordeskai-prog/verify-live-state@v1.0.1
+        with:
+          target_url: https://example.com/
+          checks_json: '[{"type":"output_contains","expected":"Price: $19"}]'
+          phase: final
+          api_key: ''
+          fail_on_halt: 'true'
+      - name: Assert actual PASS and actual FAIL, not HALT or infrastructure failure
+        if: ${{ always() }}
+        shell: bash
+        env:
+          POS_OUTCOME: ${{ steps.positive.outcome }}
+          POS_VERDICT: ${{ steps.positive.outputs.verdict }}
+          POS_ID: ${{ steps.positive.outputs.receipt_id }}
+          POS_URL: ${{ steps.positive.outputs.receipt_url }}
+          NEG_OUTCOME: ${{ steps.negative.outcome }}
+          NEG_VERDICT: ${{ steps.negative.outputs.verdict }}
+          NEG_ID: ${{ steps.negative.outputs.receipt_id }}
+          NEG_URL: ${{ steps.negative.outputs.receipt_url }}
+        run: |
+          set -euo pipefail
+          test "$POS_OUTCOME" = success
+          test "$POS_VERDICT" = PASS
+          [[ "$POS_ID" =~ ^vls_[a-f0-9]{32}$ ]]
+          test "$POS_URL" = "https://creatordeskai.com/verify/$POS_ID"
+          test "$NEG_OUTCOME" = failure
+          test "$NEG_VERDICT" = FAIL
+          [[ "$NEG_ID" =~ ^vls_[a-f0-9]{32}$ ]]
+          test "$NEG_URL" = "https://creatordeskai.com/verify/$NEG_ID"
+          test "$POS_ID" != "$NEG_ID"
+          printf 'Tagged Action v1.0.1: PASS %s; FAIL %s (expected Action nonzero). Scoped public proof summaries only.\n' "$POS_ID" "$NEG_ID"

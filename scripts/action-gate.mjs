@@ -79,14 +79,30 @@ export async function readBoundedResponse(response){
   return parseStrict(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,total)));
  }catch(e){try{await reader.cancel()}catch{}throw e}finally{try{reader.releaseLock()}catch{}}
 }
-function safePublicOutputs(proof,verdict){
+function safePublicOutputs(proof,core,ended){
  const url=proof.proof_url,badge=proof.badge_svg_url,markdown=proof.badge_markdown;
- const empty={proof_url:'',badge_markdown:''};
- if(typeof url!=='string'||url.length>4100||/[\r\n]/.test(url)||!/^https:\/\/api\.creatordeskai\.com\/proof\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(url)||badge!==url+'/badge.svg')return empty;
- const label=verdict==='HALT_AND_RECHECK'?'UNVERIFIED':verdict;
+ const empty={proof_url:'',badge_markdown:''},prefix='https://api.creatordeskai.com/proof/';
+ if(typeof url!=='string'||!url.startsWith(prefix)||url.length>prefix.length+4000||badge!==url+'/badge.svg')return empty;
+ const token=url.slice(prefix.length),m=/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{86})$/.exec(token);
+ if(!m||m[0]!==token)return empty;
+ const label=core.verdict==='HALT_AND_RECHECK'?'UNVERIFIED':core.verdict;
  const expected='[![Verified by Creator Desk — '+label+']('+badge+')]('+url+')';
  if(markdown!==expected)return empty;
- return {proof_url:url,badge_markdown:expected};
+ // Display binding only: the public proof server authenticates its signature.
+ try{
+  const bytes=Buffer.from(m[1],'base64url');
+  if(bytes.toString('base64url')!==m[1])return empty;
+  const encoded=new TextDecoder('utf-8',{fatal:true}).decode(bytes),envelope=parseStrict(encoded);
+  const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+  if(!exact(envelope,['payload','digest'])||!digest(envelope.digest)||canonical(envelope)!==encoded)return empty;
+  const p=envelope.payload,safeTypes=new Set([...types,'preset','public']);
+  if(!exact(p,['key_id','schema','receipt_id','verdict','checked_at_utc','expires_at_ms','nonce','rows'])||
+   p.schema!=='verify-public-share/1'||p.receipt_id!==core.receipt_id||p.verdict!==core.verdict||p.checked_at_utc!==core.checked_at_utc||
+   !digest(p.key_id)||typeof p.nonce!=='string'||!/^[a-f0-9]{32}$/.test(p.nonce)||
+   p.expires_at_ms!==Date.parse(core.checked_at_utc)+7*86400000||ended>=p.expires_at_ms||
+   !Array.isArray(p.rows)||p.rows.length!==core.check_results.length||p.rows.some((r,i)=>!exact(r,['type','status'])||r.status!==core.check_results[i].status||r.type!==(safeTypes.has(core.check_results[i].type)?core.check_results[i].type:'public')))return empty;
+  return {proof_url:url,badge_markdown:expected};
+ }catch{return empty;}
 }
 export function validateEvidence(proof,contract,started,ended){
  const optional=contract.share&&plain(proof)&&publicFields.some(k=>Object.hasOwn(proof,k));
@@ -139,7 +155,7 @@ export function validateEvidence(proof,contract,started,ended){
  // codes is conservatively rejected as nonconforming, not claimed impossible
  // from the factory implementation alone.
  if((!eligible(proof.resolved_status)||noEntity(proof.resolved_status))&&proof.canonical_sha256!==null)error('EVIDENCE');
- return {verdict,receipt_id:proof.receipt_id,receipt_url:proof.receipt_url,canonical_sha256:proof.canonical_sha256??'',...(shareProof?safePublicOutputs(shareProof,verdict):{})};
+ return {verdict,receipt_id:proof.receipt_id,receipt_url:proof.receipt_url,canonical_sha256:proof.canonical_sha256??'',...(shareProof?safePublicOutputs(shareProof,proof,ended):{})};
 }
 const messages={PASS:'Selected public predicates passed at check time. This is a scoped response, not independent signature proof.',FAIL:'A required public condition failed.',HALT_AND_RECHECK:'Required evidence unavailable or incomplete.',QUOTA:'Payment required or free quota exhausted. No payment attempted.',RATE:'Rate limited. No automatic retry.'};
 const clean=value=>String(value??'').replace(/[\r\n|]/g,' ').slice(0,500);

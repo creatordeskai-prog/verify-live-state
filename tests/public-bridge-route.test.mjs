@@ -30,8 +30,29 @@ for(const [name,key] of [['anonymous',''],['authenticated',synthetic],['blank ke
 test('invalid key fails instead of attempting an alternate endpoint',async()=>{await assert.rejects(configured('not-a-key'));});
 test('anonymous connection failure is not retried using the shared endpoint',async()=>{await assert.rejects(configured('',true));});
 test('authenticated connection failure cannot fall back to the public endpoint',async()=>{await assert.rejects(configured(synthetic,true));});
+function validateRegistryMetadata(s){
+ if(!s||typeof s!=='object'||Array.isArray(s))throw Error('metadata object required');
+ const allowed=['$schema','name','title','description','version','websiteUrl','repository','icons','remotes'];
+ if(Object.keys(s).some(k=>!allowed.includes(k)))throw Error('unexpected public metadata field');
+ if(s.name!=='io.github.creatordeskai-prog/verify-live-state')throw Error('registry name mismatch');
+ if(typeof s.description!=='string'||s.description.trim()!==s.description||Array.from(s.description).length<1||Array.from(s.description).length>100)throw Error('description length');
+ // Project policy: public-only claim wording; not a general semantic validator.
+ if(!/\bpublic\b/i.test(s.description)||/\b(?:private|owner-scoped|gmail|calendar|drive|oauth|credential|authenticated)\b/i.test(s.description))throw Error('public-only description required');
+ if(typeof s.version!=='string'||! /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(s.version))throw Error('stable project release version required');
+ if(!Array.isArray(s.remotes)||s.remotes.length!==1||!s.remotes[0]||Object.keys(s.remotes[0]).length!==2||s.remotes[0].type!=='streamable-http'||s.remotes[0].url!=='https://api.creatordeskai.com/mcp/verify-live-state')throw Error('canonical anonymous remote required');
+ return true;
+}
 test('registry source advertises the dedicated free public remote',()=>{
   const s=JSON.parse(readFileSync(new URL('../server.json',import.meta.url),'utf8'));
-  assert.deepEqual(s.remotes,[{type:'streamable-http',url:'https://api.creatordeskai.com/mcp/verify-live-state'}]);
-  assert.match(s.description,/separate authenticated endpoint/);
+  assert.equal(validateRegistryMetadata(s),true);
+});
+
+test('public registry metadata rejects malformed or misleading variants',()=>{
+ const s=JSON.parse(readFileSync(new URL('../server.json',import.meta.url),'utf8'));
+ for(const description of ['', ' ', 'public '+ 'a'.repeat(101), 'Check private email with public evidence','Check public and owner-scoped receipts','Prove all tasks'])assert.throws(()=>validateRegistryMetadata({...s,description}));
+ for(const version of ['', 'latest','01.1.0','1.0','1.1.0-rc.1'])assert.throws(()=>validateRegistryMetadata({...s,version}));
+ assert.equal(validateRegistryMetadata({...s,version:'2.3.4'}),true);
+ for(const remotes of [[], [{type:'streamable-http',url:'https://creatordeskai.com/mcp'}],[...s.remotes,...s.remotes],[{...s.remotes[0],headers:[]}],[{...s.remotes[0],url:s.remotes[0].url+'?x=1'}]])assert.throws(()=>validateRegistryMetadata({...s,remotes}));
+ assert.throws(()=>validateRegistryMetadata({...s,packages:[]}));
+ assert.throws(()=>validateRegistryMetadata({...s,authentication:{}}));
 });

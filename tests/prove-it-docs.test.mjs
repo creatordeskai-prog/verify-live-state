@@ -33,7 +33,8 @@ test('Action demonstrates the equivalent check with fail-closed setting', () => 
   assert.ok(yaml.includes('creatordeskai-prog/verify-live-state@' + actionVersion));
   assert.ok(readme.includes('verify-live-state@' + actionVersion));
   assert.match(readme, /v1\.0\.0 has a false-pass defect/);
-  assert.match(guide, /after it is published/);
+  assert.match(guide, /published corrected/);
+  assert.doesNotMatch(guide, /after it is published/);
   assert.ok(read('docs/action-release-v1.0.1.md').includes(actionVersion));
   assert.ok(yaml.includes('target_url: https://example.com/'));
   assert.ok(yaml.includes('phase: final'));
@@ -58,4 +59,12 @@ test('copy-ready rule preserves original scope and says cannot verify when evide
     assert.ok(guide.includes(phrase), phrase);
   assert.doesNotMatch(guide, /\/mcp\/verify-live-state|npx -y|verify_start_task|verify_finish_task/);
   assert.ok(guide.includes('A 402 quote is not a payment authorization'));
+});
+
+
+test('remote Phase 3 documentation keeps learning optional, bounded and distinct from external proof and the bridge', () => {
+  const section = readme.split('## Task accountability and optional learning')[1]?.split('## Prove it before you say done')[0];
+  assert.ok(section);
+  for (const phrase of ['accountability/3','At **start only**','accountability_lessons','lesson_learned','signed accountability receipt','do not change evidence requirements','or change verdicts','no server learning profile or automatic carryover','not included in public share links','not mandatory enforcement','published npm 1.0.0 bridge','No private-account connectors are enabled','does not independently prove']) assert.ok(section.includes(phrase),phrase);
+  assert.ok(guide.includes('README.md#task-accountability-and-optional-learning'));
 });

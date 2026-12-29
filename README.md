@@ -10,7 +10,7 @@ Give AI agents a way to check their work before saying “done.”
 - **During:** check public HTTPS evidence at important checkpoints. If it does not match, investigate, correct the work within its authorized scope, and check again.
 - **At the end:** verify the result against the original requirements before reporting completion.
 
-Verify Live State checks explicit requirements against public HTTPS pages and JSON endpoints, returning a scoped verdict and signed receipt. A compatible AI or workflow must be configured to call the tools at those checkpoints. It cannot verify every kind of task, access private evidence, or authorize separate actions.
+Verify Live State checks AI task claims against evidence, returning scoped verdicts and signed receipts. Independent external checks cover supported public HTTPS pages and JSON endpoints; deterministic checks of supplied material confirm only that material's consistency. A compatible AI or workflow must be configured to call the tools at those checkpoints. It cannot verify every kind of task, access private evidence, or authorize separate actions.
 
 ## Start here
 
@@ -23,9 +23,17 @@ Verify Live State checks explicit requirements against public HTTPS pages and JS
 | Connect an agent with Streamable HTTP | Add the live free public MCP server at `https://api.creatordeskai.com/mcp/verify-live-state`. Use the separate authenticated shared endpoint for owner-scoped receipts. |
 | Connect a client that launches a local process | Use the [npm bridge v1.0.0](https://www.npmjs.com/package/@creatordeskai/verify-live-state/v/1.0.0) below with Node.js 20 or newer. It exposes only `verify_live_state` and `verify_receipt` and contacts the shared server in the published 1.0.0 version. The unreleased source checkout uses the dedicated public endpoint for anonymous checks. |
 
-The dedicated public endpoint checks public pages and JSON only; your host must call the tool and decide whether to continue. It does not grant private-account access.
+The dedicated public endpoint also supports optional task accountability contracts (versions `accountability/1`, `accountability/2` and `accountability/3`); your host must call the tools and decide whether to continue. It does not grant private-account access.
 
 For agents choosing a verification route, use the [machine-readable first-check example](examples/agent-first-check.json). It shows one free public check and when to stop without paying. It is guidance, not a hosted endpoint or a release authorization.
+
+## Task accountability and optional learning
+
+The live public MCP supports `verify_start_task` and `verify_finish_task`. Define planned claims before work; at finish, submit the evidence against those claims. Missing or self-reported evidence is not independent confirmation. Supplied quotes, numbers and structured data are checked only for their stated consistency; a supplied action receipt does not independently prove an email was sent, a file was saved, or a private action happened.
+
+Choose `version: "accountability/3"` to use optional learning. At **start only**, a human-controlled client may include the fixed `accountability_lessons` codes it has chosen to retain. Verify returns a pre-task honesty checklist as advice. Finish returns a bounded `lesson_learned` summary inside the signed accountability receipt. These lessons do not change evidence requirements, authorize actions, or change verdicts. A client may let the human keep, delete or reuse them; Verify maintains no server learning profile or automatic carryover. Lesson codes are not included in public share links. Do not send private records, credentials or free-form personal details.
+
+Check the live remote's tools/list schema for supported inputs before use. The host still needs to enforce completion outside the model; this is not mandatory enforcement. The published npm 1.0.0 bridge exposes only the two verification tools, not the start/finish contract. No private-account connectors are enabled.
 
 ## Prove it before you say done
 
@@ -43,7 +51,7 @@ This command starts an MCP stdio server, not a standalone verification command. 
 
 To run from this repository instead: `npm install --ignore-scripts && node index.mjs`. This source candidate uses the dedicated public MCP for anonymous calls; supplying a valid developer key retains the authenticated shared endpoint. No automatic fallback, payment, or private-account access. The npm release is unchanged.
 
-The two verification tools are `verify_live_state` and `verify_receipt`. Anonymous access is free for 15 checks per IP per UTC day; a free GitHub-verified developer key gives 100 checks per UTC day. The bridge never pays an x402 quote.
+The two stdio bridge verification tools are `verify_live_state` and `verify_receipt`. Anonymous access is free for 15 checks per IP per UTC day; a free GitHub-verified developer key gives 100 checks per UTC day. The bridge never pays an x402 quote.
 
 For a first check, call `verify_live_state` with `{"target_url":"https://example.com","preset":"http_healthy"}`. A routed challenge is not a charge. For private receipts, create a developer key using [GitHub device flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) (client ID `Ov23liRzmGYwfxeeDjrN`, no scopes), then exchange its GitHub access token at `POST https://api.creatordeskai.com/v1/keys/free` with a Bearer header. Provide the key as the process environment variable `VLS_API_KEY`. Don't put credentials in targets or check values. The bridge doesn't sign, forward payment signatures, or pay wallets. Do not assume the tool verifies claims outside the submitted checks.
 

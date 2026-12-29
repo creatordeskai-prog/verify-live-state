@@ -56,3 +56,25 @@ test('public registry metadata rejects malformed or misleading variants',()=>{
  assert.throws(()=>validateRegistryMetadata({...s,packages:[]}));
  assert.throws(()=>validateRegistryMetadata({...s,authentication:{}}));
 });
+
+test('CLI help, version and invalid options never connect to the network',async()=>{
+  const {spawnSync}=await import('node:child_process');
+  const version=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
+  const guard='data:text/javascript,'+encodeURIComponent("globalThis.fetch=()=>{process.stderr.write('UNEXPECTED_NETWORK\\n');throw Error('blocked');};");
+  
+  for(const key of ['', 'invalid-fixture-key'])for(const [args,status,pattern] of [
+    [['--help'],0,/Usage: verify-live-state/],
+    [['-h'],0,/Usage: verify-live-state/],
+    [['--version'],0,new RegExp('^'+version.replaceAll('.','\\.')+'\\s*$')],
+    [['-v'],0,new RegExp('^'+version.replaceAll('.','\\.')+'\\s*$')],
+    [['--not-a-real-option'],2,/Usage: verify-live-state/],
+    [['--help','extra'],2,/Usage: verify-live-state/],
+  ]){
+    const r=spawnSync(process.execPath,['--import',guard,'index.mjs',...args],{cwd:root,env:{...process.env,VLS_API_KEY:key},encoding:'utf8',timeout:5000});
+    assert.equal(r.error,undefined,args.join(' '));
+    assert.equal(r.status,status,args.join(' ')+': '+r.stderr);
+    assert.doesNotMatch(r.stderr,/UNEXPECTED_NETWORK|invalid-fixture-key/);
+    assert.match(status===0?r.stdout:r.stderr,pattern);
+    if(status!==0)assert.equal(r.stdout,'');
+  }
+});

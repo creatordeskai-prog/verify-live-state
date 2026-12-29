@@ -1,0 +1,85 @@
+name: Verify v1.0.1 after public test deployment
+on:
+  push:
+    branches: ['qa-action-101-20261229-2145']
+    paths: ['qa/action-101/release.json']
+permissions: {}
+jobs:
+  deploy:
+    name: Confirm test marker published by this push
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      marker: ${{ steps.ready.outputs.marker }}
+      release: ${{ steps.ready.outputs.release }}
+    steps:
+      - name: Wait for the immutable public JSON from the test branch
+        id: ready
+        shell: bash
+        env:
+          BUILD: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[a-f0-9]{40}$ ]]
+          url="https://cdn.jsdelivr.net/gh/creatordeskai-prog/verify-live-state@${GITHUB_SHA}/qa/action-101/release.json"
+          echo "Public fixture: $url"
+          for i in {1..8}; do
+            if curl -fsS --max-time 10 "$url" -o marker.json && jq -e --arg id "$BUILD" '.release == $id' marker.json; then
+              printf 'marker=%s\nrelease=%s\n' "$url" "$BUILD" >> "$GITHUB_OUTPUT"
+              echo "Marker available for build $BUILD at $(date -u +%FT%TZ)"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+  verify:
+    name: Run the README step and validate release evidence
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      # README example, replacing only the target URL.
+      - uses: creatordeskai-prog/verify-live-state@v1.0.1
+        id: verify
+        with:
+          target_url: https://creatordeskai.com/verify/check/
+          preset: http_healthy
+      - name: Match the test deployment to its build ID
+        id: match
+        uses: creatordeskai-prog/verify-live-state@v1.0.1
+        with:
+          target_url: ${{ needs.deploy.outputs.marker }}
+          checks_json: '[{"type":"json_path_equals","target":"/release","expected":"${{ needs.deploy.outputs.release }}"}]'
+      - name: Require failure for a wrong ID on the same public JSON
+        id: mismatch
+        continue-on-error: true
+        uses: creatordeskai-prog/verify-live-state@v1.0.1
+        with:
+          target_url: ${{ needs.deploy.outputs.marker }}
+          checks_json: '[{"type":"json_path_equals","target":"/release","expected":"wrong-release-id"}]'
+      - name: Check verdicts, outcomes, receipt IDs and matching JSON digests
+        if: always()
+        shell: bash
+        env:
+          HEALTH: ${{ steps.verify.outputs.verdict }}
+          HEALTH_ID: ${{ steps.verify.outputs.receipt_id }}
+          MATCH: ${{ steps.match.outputs.verdict }}
+          MATCH_ID: ${{ steps.match.outputs.receipt_id }}
+          WRONG: ${{ steps.mismatch.outputs.verdict }}
+          WRONG_ID: ${{ steps.mismatch.outputs.receipt_id }}
+          WRONG_OUTCOME: ${{ steps.mismatch.outcome }}
+          DIGEST: ${{ steps.match.outputs.canonical_sha256 }}
+          NEG_DIGEST: ${{ steps.mismatch.outputs.canonical_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$HEALTH" = PASS && test "$MATCH" = PASS || exit 1
+          test "$WRONG" = FAIL && test "$WRONG_OUTCOME" = failure || exit 1
+          for id in "$HEALTH_ID" "$MATCH_ID" "$WRONG_ID"; do
+            [[ "$id" =~ ^vls_[0-9a-f]{32}$ ]]
+          done
+          [[ "$HEALTH_ID" != "$MATCH_ID" && "$HEALTH_ID" != "$WRONG_ID" && "$MATCH_ID" != "$WRONG_ID" ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ && "$DIGEST" = "$NEG_DIGEST" ]]
+          printf 'README %s %s\nRelease %s %s\nWrong ID %s %s (%s)\n' "$HEALTH" "$HEALTH_ID" "$MATCH" "$MATCH_ID" "$WRONG" "$WRONG_ID" "$WRONG_OUTCOME"

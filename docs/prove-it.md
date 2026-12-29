@@ -62,7 +62,7 @@ Free limits: 15 checks per IP per UTC day, or 100 per UTC day with a free GitHub
 
 ## Enforce a release decision outside the model
 
-Use the corrected [GitHub Marketplace Action](https://github.com/marketplace/actions/verify-live-state) v1.0.1 **after it is published** for a CI/CD workflow. Until then, do not rely on the published v1.0.0 for a release decision; pin an independently reviewed fixed commit instead. This example runs the same public check as a small demonstration; for a real release, substitute the independently approved public release target and exact required marker. Run after deploying the target, before reporting release completion. A deployment already performed is not rolled back by this step. Leave subsequent release-success steps dependent on the verification succeeding; do not bypass with continue-on-error or always-run success reporting.
+Use the published corrected [GitHub Marketplace Action](https://github.com/marketplace/actions/verify-live-state) v1.0.1 for a CI/CD workflow. Do not rely on v1.0.0 for a release decision; pin an independently reviewed fixed commit instead. This example runs the same public check as a small demonstration; for a real release, substitute the independently approved public release target and exact required marker. Run after deploying the target, before reporting release completion. A deployment already performed is not rolled back by this step. Leave subsequent release-success steps dependent on the verification succeeding; do not bypass with continue-on-error or always-run success reporting.
 
 ```yaml
 - uses: creatordeskai-prog/verify-live-state@v1.0.1
@@ -75,3 +75,5 @@ Use the corrected [GitHub Marketplace Action](https://github.com/marketplace/act
 ```
 
 The action fails a FAIL or HALT_AND_RECHECK verdict with this setting. It does not authorize payment or verify any unspecified work. Review and pin its exact action revision for production. Read [action setup and outputs](../README.md#github-actions-cicd-gate). Keep the original checklist outside the model's control and retain all unverified items in your final report. Public webpage checks cannot confirm email delivery, private file edits, authentication, bookings, or the accuracy of a claim's meaning. It is fine to say Couldn't check.
+
+For the live public task contract and optional learning checklist, see [Task accountability and optional learning](../README.md#task-accountability-and-optional-learning). This guide's public page example and the published Action remain separate from that remote contract.

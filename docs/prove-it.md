@@ -44,7 +44,7 @@ PROOF BEFORE DONE
 
 ## Try one real public check without paying
 
-Open the [no-install checker](https://creatordeskai.com/verify/check/) or use this existing REST operation. It asks whether the public example page returns HTTP 200 **and** contains the exact literal text `Example Domain`. A page is allowed to load without satisfying the exact-text requirement.
+Open the [no-install checker](https://verifylivestate.com/verify/check/) or use this existing REST operation. It asks whether the public example page returns HTTP 200 **and** contains the exact literal text `Example Domain`. A page is allowed to load without satisfying the exact-text requirement.
 
 Run once with curl 7.76 or newer. Inspect both the HTTP code and returned JSON; do not follow redirects or send credentials.
 

@@ -18,4 +18,4 @@ The example plans a file-output claim and an action-completed claim. At finish i
 
 Public independent checks cover supported exact public page/JSON conditions. The public connector cannot inspect your private file or mailbox. A hash is self-reported evidence, not proof that a file exists; an email claim without evidence remains unverified. A model may skip tools unless the host enforces the protocol. Check the live tools/list schema before using newer contract versions.
 
-See the [developer quickstart](https://creatordeskai.com/verify-live-state/developers/) and [human connection guide](https://creatordeskai.com/install/).
+See the [developer quickstart](https://verifylivestate.com/verify-live-state/developers/) and [human connection guide](https://verifylivestate.com/install/).

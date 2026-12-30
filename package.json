@@ -22,7 +22,7 @@
     "type": "git",
     "url": "git+https://github.com/creatordeskai-prog/verify-live-state.git"
   },
-  "homepage": "https://creatordeskai.com",
+  "homepage": "https://verifylivestate.com/",
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.30.0"
   },

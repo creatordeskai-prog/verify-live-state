@@ -1,0 +1,47 @@
+name: Publish Verify Live State MCP registry metadata
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: verify-live-state-registry-1-1-0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'creatordeskai-prog/verify-live-state'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify exact metadata and unused registry version
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '.name == "io.github.creatordeskai-prog/verify-live-state" and .version == "1.1.0" and .websiteUrl == "https://verifylivestate.com/install/" and .remotes == [{"type":"streamable-http","url":"https://api.creatordeskai.com/mcp/verify-live-state"}] and ((.packages // []) | length == 0)' server.json
+          endpoint='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.creatordeskai-prog%2Fverify-live-state/versions/1.1.0'
+          status="$(curl --silent --show-error --max-time 15 --output "$RUNNER_TEMP/registry-version.json" --write-out '%{http_code}' "$endpoint")"
+          test "$status" = 404
+          jq -e '.status == 404 and .detail == "Server not found"' "$RUNNER_TEMP/registry-version.json"
+      - name: Download checksum-pinned publisher and validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/mcp-publisher_linux_amd64.tar.gz"
+          curl --fail --location --silent --show-error --max-time 60 --output "$archive" https://github.com/modelcontextprotocol/registry/releases/download/v1.8.62/mcp-publisher_linux_amd64.tar.gz
+          printf '%s  %s\n' '5cde7ce9e8a4e5e0829d654ad51a93daf745346d359f3f14631ff8a6611e1420' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" validate server.json --offline
+      - name: Publish registry metadata once
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
+      - name: Verify registry latest record
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 15 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.creatordeskai-prog%2Fverify-live-state/versions/latest' | jq -e '.server.name == "io.github.creatordeskai-prog/verify-live-state" and .server.version == "1.1.0" and .server.websiteUrl == "https://verifylivestate.com/install/" and .server.remotes == [{"type":"streamable-http","url":"https://api.creatordeskai.com/mcp/verify-live-state"}]'

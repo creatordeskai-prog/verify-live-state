@@ -9,7 +9,7 @@ const readme = read('README.md');
 const expectedChecks = [{ type: 'url_status', expected: 200 }, { type: 'output_contains', expected: 'Example Domain' }];
 
 test('guide links to released public checker and local action setup', () => {
-  assert.match(guide, /https:\/\/creatordeskai\.com\/verify\/check\//);
+  assert.match(guide, /https:\/\/verifylivestate\.com\/verify\/check\//);
   assert.match(guide, /https:\/\/github\.com\/marketplace\/actions\/verify-live-state/);
   assert.ok(guide.includes('../README.md#github-actions-cicd-gate'));
   assert.ok(readme.includes('## GitHub Actions CI/CD Gate'));

@@ -14,7 +14,7 @@ Verify Live State checks AI task claims against evidence, returning scoped verdi
 
 ## Start here
 
-[Open the no-install checker](https://creatordeskai.com/verify/check/) and choose **Example: AI told the truth**. It checks whether `https://example.com/` loads and contains the exact words `Example Domain`. The same page could load and still lack the text you requested. This is a scoped public-page check, not proof of a whole task.
+[Open the no-install checker](https://verifylivestate.com/verify/check/) and choose **Example: AI told the truth**. It checks whether `https://example.com/` loads and contains the exact words `Example Domain`. The same page could load and still lack the text you requested. This is a scoped public-page check, not proof of a whole task.
 
 | What do you need? | Where to start |
 | --- | --- |
@@ -47,7 +47,7 @@ Check the live remote's tools/list schema for supported inputs before use. The h
 npx -y @creatordeskai/verify-live-state@1.0.0
 ```
 
-This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://creatordeskai.com/verify-live-state/developers/#install).
+This command starts an MCP stdio server, not a standalone verification command. For a client with a command-and-arguments configuration, use `npx` as the command and `["-y", "@creatordeskai/verify-live-state@1.0.0"]` as the arguments. Set optional `VLS_API_KEY` securely in the client environment for authenticated requests. See the [client-specific setup instructions](https://verifylivestate.com/verify-live-state/developers/#install).
 
 To run from this repository instead: `npm install --ignore-scripts && node index.mjs`. This source candidate uses the dedicated public MCP for anonymous calls; supplying a valid developer key retains the authenticated shared endpoint. No automatic fallback, payment, or private-account access. The npm release is unchanged.
 
@@ -116,7 +116,7 @@ Grant `pull-requests: write` only to the job that needs to post. Do not use `pul
 Add this after you wire Verify Live State into your repository. It shows adoption, not a current PASS.
 
 ```markdown
-[![Verified with Verify Live State](https://img.shields.io/badge/Verified%20with-Verify%20Live%20State-167D68.svg)](https://creatordeskai.com/#proof-before-done)
+[![Verified with Verify Live State](https://img.shields.io/badge/Verified%20with-Verify%20Live%20State-167D68.svg)](https://verifylivestate.com/)
 ```
 
 For live GitHub Actions run status, install the [verification workflow example](examples/github-action-verify.yml), then [create a workflow status badge](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge) in your repository.

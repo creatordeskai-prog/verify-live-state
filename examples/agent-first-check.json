@@ -3,14 +3,14 @@
   "status": "documented example, not a hosted endpoint",
   "intent": "Check a specific public HTTPS condition before reporting a task complete",
   "discover": {
-    "website": "https://creatordeskai.com/verify-live-state/",
+    "website": "https://verifylivestate.com/",
     "github": "https://github.com/creatordeskai-prog/verify-live-state",
     "openapi": "https://api.creatordeskai.com/openapi.json",
     "agentGuide": "https://creatordeskai.com/llms.txt"
   },
   "choose": {
     "browser": {
-      "url": "https://creatordeskai.com/verify-live-state/#test",
+      "url": "https://verifylivestate.com/verify/check/#test",
       "scope": "HTTP status only"
     },
     "http": {

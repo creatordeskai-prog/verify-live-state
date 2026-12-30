@@ -29,7 +29,7 @@ Menus may differ by account, device or administrator. These are documented instr
 
 ## Try it without connecting anything
 
-Ask the AI: "Check whether https://example.com/ contains the exact words Example Domain, and whether you sent my email yesterday." This asks for two independent items. The AI must preserve both. For the first it can use the [free public Verify checker](https://creatordeskai.com/verify/check/) with those words, or a supported configured tool. For the second, without authorized first-party sent-mail evidence, it must say Couldn't check. Do not send an email just to make a check true. A plain status list is not a Verify-signed receipt.
+Ask the AI: "Check whether https://example.com/ contains the exact words Example Domain, and whether you sent my email yesterday." This asks for two independent items. The AI must preserve both. For the first it can use the [free public Verify checker](https://verifylivestate.com/verify/check/) with those words, or a supported configured tool. For the second, without authorized first-party sent-mail evidence, it must say Couldn't check. Do not send an email just to make a check true. A plain status list is not a Verify-signed receipt.
 
 An illustrative response, not actual results:
 - Confirmed — only if the exact public text was observed now; include the actual source and check time.

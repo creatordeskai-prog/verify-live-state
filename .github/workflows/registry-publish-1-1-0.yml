@@ -1,15 +1,43 @@
 name: Publish Verify Live State MCP registry metadata
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/registry-publish-1-1-0.yml'
+      - 'server.json'
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: verify-live-state-registry-1-1-0
   cancel-in-progress: false
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify exact metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '.name == "io.github.creatordeskai-prog/verify-live-state" and .version == "1.1.0" and .websiteUrl == "https://verifylivestate.com/install/" and .remotes == [{"type":"streamable-http","url":"https://api.creatordeskai.com/mcp/verify-live-state"}] and ((.packages // []) | length == 0)' server.json
+      - name: Download checksum-pinned publisher and validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/mcp-publisher_linux_amd64.tar.gz"
+          curl --fail --location --silent --show-error --max-time 60 --output "$archive" https://github.com/modelcontextprotocol/registry/releases/download/v1.8.62/mcp-publisher_linux_amd64.tar.gz
+          printf '%s  %s\n' '5cde7ce9e8a4e5e0829d654ad51a93daf745346d359f3f14631ff8a6611e1420' "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" validate server.json --offline
   publish:
-    if: github.ref == 'refs/heads/main' && github.repository == 'creatordeskai-prog/verify-live-state'
+    permissions:
+      contents: read
+      id-token: write
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'creatordeskai-prog/verify-live-state'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

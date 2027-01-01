@@ -1,0 +1,230 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Verify Live State",
+    "description": "Verify expected public HTTPS page text and return a scoped evidence verdict and receipt reference.",
+    "version": "1.0",
+    "contact": {
+      "name": "Creator Desk AI",
+      "url": "https://verifylivestate.com/",
+      "email": "hello@creatordeskai.com"
+    }
+  },
+  "host": "api.creatordeskai.com",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "security": [],
+  "paths": {
+    "/v1/verify-live-state": {
+      "post": {
+        "operationId": "VerifyPublicPageText",
+        "summary": "Verify public page text",
+        "description": "Check exact expected text on an approved public HTTPS page. HTTP 200 is not necessarily PASS. Stop on unavailable quota, errors, or payment requests.",
+        "x-ms-visibility": "important",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "description": "Public HTTPS text evidence to check.",
+            "x-ms-summary": "Verification request",
+            "schema": {
+              "$ref": "#/definitions/VerifyRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped verdict; inspect verdict before proceeding.",
+            "schema": {
+              "$ref": "#/definitions/VerifyResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication unavailable"
+          },
+          "402": {
+            "description": "Payment or free quota required; stop"
+          },
+          "409": {
+            "description": "Unresolved conflict; stop"
+          },
+          "422": {
+            "description": "Unable to verify"
+          },
+          "429": {
+            "description": "Quota limit; stop"
+          },
+          "503": {
+            "description": "Unavailable; stop"
+          },
+          "default": {
+            "description": "Unexpected response; do not assert completion"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "VerifyRequest": {
+      "type": "object",
+      "required": [
+        "target_url",
+        "checks"
+      ],
+      "properties": {
+        "target_url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "description": "Approved public HTTPS URL. Do not submit credentials, private data or private/local hosts.",
+          "x-ms-summary": "Public HTTPS URL"
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "final"
+          ],
+          "default": "final",
+          "description": "Final scoped verification.",
+          "x-ms-summary": "Phase"
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "One or more exact public text predicates.",
+          "x-ms-summary": "Text checks",
+          "items": {
+            "$ref": "#/definitions/TextCheck"
+          }
+        }
+      }
+    },
+    "TextCheck": {
+      "type": "object",
+      "required": [
+        "type",
+        "expected"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "output_contains"
+          ],
+          "default": "output_contains",
+          "description": "Match literal text.",
+          "x-ms-summary": "Check type"
+        },
+        "expected": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Exact non-sensitive public text.",
+          "x-ms-summary": "Expected text"
+        }
+      }
+    },
+    "VerifyResponse": {
+      "type": "object",
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "description": "Receipt identifier"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "HALT_AND_RECHECK"
+          ],
+          "description": "Scoped result, not whole-job proof"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Reason for result"
+        },
+        "phase": {
+          "type": "string",
+          "description": "Verification phase"
+        },
+        "target_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Requested public URL"
+        },
+        "resolved_status": {
+          "type": "integer",
+          "x-nullable": true,
+          "description": "Observed HTTP status, or null"
+        },
+        "canonical_sha256": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Canonical JSON digest if available, or null"
+        },
+        "drift_detected": {
+          "type": "boolean",
+          "x-nullable": true,
+          "description": "Drift observation or null"
+        },
+        "checked_at_utc": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Verification time in UTC"
+        },
+        "receipt_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Access-controlled receipt URL; link does not grant access"
+        },
+        "check_results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CheckResult"
+          },
+          "description": "Each check result"
+        }
+      }
+    },
+    "CheckResult": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Check index"
+        },
+        "type": {
+          "type": "string",
+          "description": "Check type"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNOBSERVED"
+          ],
+          "description": "Check outcome"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Check reason"
+        }
+      }
+    }
+  }
+}

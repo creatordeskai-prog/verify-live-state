@@ -43,6 +43,8 @@ Check the live remote's tools/list schema for supported inputs before use. The h
 
 ## Connect with MCP
 
+[Try the npm bridge evidence path](https://verifylivestate.com/for/npm/?utm_source=npm) to compare a scoped public check before choosing a client. This source candidate does not change the verified published npm 1.0.0 release or its installation command.
+
 ```sh
 npx -y @creatordeskai/verify-live-state@1.0.0
 ```
@@ -76,6 +78,8 @@ curl -q --fail-with-body -sS https://api.creatordeskai.com/v1/verify-live-state 
 Read the JSON `verdict` even when curl succeeds. Expect `PASS` for “Example Domain” and `FAIL` for the absent release marker. On `HALT_AND_RECHECK`, the evidence is inconclusive. Resolve the gap before proceeding. If the target or network changes, treat the observed response as authoritative. See the [machine-readable proof](evidence/verify-live-state.json) for what was observed and what is not proven. Customer receipts are private by default.
 
 ## GitHub Actions CI/CD Gate
+
+Verify the exact public release marker after deployment, before your workflow reports completion. [Try the GitHub Actions evidence path](https://verifylivestate.com/for/github-actions/?utm_source=github_action) before configuring the published Action.
 
 The published Action v1.0.0 has a false-pass defect. Do not rely on it for a completion decision. The [published v1.0.1 release](https://github.com/creatordeskai-prog/verify-live-state/releases/tag/v1.0.1) fixes this. The [tagged acceptance run](https://github.com/creatordeskai-prog/verify-live-state/actions/runs/52236227963) passed its positive and negative checks. Use v1.0.1 or pin an independently reviewed fixed commit. See [release notes](docs/action-release-v1.0.1.md).
 

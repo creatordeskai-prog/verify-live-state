@@ -1,0 +1,196 @@
+name: Publish first Verify Python release (owner only)
+on:
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: 'Exact reviewed main commit SHA (40 lowercase hex characters)'
+        required: true
+        type: string
+      release_tag:
+        description: 'Existing protected annotated python-vX.Y.Z tag at that commit'
+        required: true
+        type: string
+      owner_ready:
+        description: 'Verified PyPI account + 2FA + pending publisher + $0 Actions/artifact allowance confirmed'
+        required: true
+        default: false
+        type: boolean
+permissions: {}
+concurrency:
+  group: verifylivestate-first-pypi-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate owner gate and build exact distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      tag_object: ${{ steps.gate.outputs.tag_object }}
+      wheel_sha256: ${{ steps.hashes.outputs.wheel_sha256 }}
+      sdist_sha256: ${{ steps.hashes.outputs.sdist_sha256 }}
+    env:
+      CREWAI_DISABLE_TELEMETRY: 'true'
+      OTEL_SDK_DISABLED: 'true'
+      LANGSMITH_TRACING: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+    steps:
+      - name: Fail before fetching source on wrong event, actor, ref or commit
+        env:
+          APPROVED_COMMIT: ${{ inputs.release_commit }}
+          OWNER_READY: ${{ inputs.owner_ready }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'creatordeskai-prog/verify-live-state'
+          test "$GITHUB_ACTOR" = 'creatordeskai-prog'
+          test "$GITHUB_EVENT_NAME" = 'workflow_dispatch'
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          test "$OWNER_READY" = 'true'
+          [[ "$APPROVED_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          test "$APPROVED_COMMIT" = "$GITHUB_SHA"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Verify immutable tag, release metadata and real environment protection
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_COMMIT: ${{ inputs.release_commit }}
+          APPROVED_TAG: ${{ inputs.release_tag }}
+          OWNER_READY: ${{ inputs.owner_ready }}
+        run: |
+          set -euo pipefail
+          # A missing environment, missing owner-only reviewer or wrong branch rule is a hard stop.
+          gh api "repos/$GITHUB_REPOSITORY/environments/pypi" > "$RUNNER_TEMP/pypi-environment.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/pypi/deployment-branch-policies" > "$RUNNER_TEMP/pypi-branch-policies.json"
+          python python/tools/pypi_release_gate.py prepare             --environment "$RUNNER_TEMP/pypi-environment.json"             --branch-policies "$RUNNER_TEMP/pypi-branch-policies.json"
+          # First release only. If the name is already occupied, stop and re-review ownership.
+          test "$(curl -q -sS --max-time 20 -o /dev/null -w '%{http_code}' https://pypi.org/pypi/verifylivestate/json)" = '404'
+      - name: Build exactly one wheel and one source distribution
+        run: |
+          set -euo pipefail
+          python -m pip install build twine
+          python -m build python
+          python -m twine check python/dist/*
+      - name: Test actual wheel and source distribution in isolated environments
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          wheel="$PWD/python/dist/verifylivestate-$VERSION-py3-none-any.whl"
+          sdist="$PWD/python/dist/verifylivestate-$VERSION.tar.gz"
+          python -m venv "$RUNNER_TEMP/wheel-qa"
+          "$RUNNER_TEMP/wheel-qa/bin/python" -m pip install "$wheel[langchain,crewai]"
+          "$RUNNER_TEMP/wheel-qa/bin/python" -m unittest discover -s python/tests -v
+          test "$("$RUNNER_TEMP/wheel-qa/bin/verifylivestate" --version)" = "verifylivestate $VERSION"
+          python -m venv "$RUNNER_TEMP/sdist-qa"
+          "$RUNNER_TEMP/sdist-qa/bin/python" -m pip install --no-deps "$sdist"
+          "$RUNNER_TEMP/sdist-qa/bin/python" -m unittest discover -s python/tests -p 'test_client.py' -v
+          "$RUNNER_TEMP/sdist-qa/bin/python" -m unittest discover -s python/tests -p 'test_cli.py' -v
+          test "$("$RUNNER_TEMP/sdist-qa/bin/verifylivestate" --version)" = "verifylivestate $VERSION"
+      - name: Freeze exact tested artifact names, metadata and hashes
+        id: hashes
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          python python/tools/pypi_release_gate.py artifacts --version "$VERSION"
+          {
+            echo "## Owner review: exact tested release"
+            printf 'Commit: %s\n\n' "$GITHUB_SHA"
+            printf 'Version: %s\n\n' "$VERSION"
+            echo 'Distribution SHA-256:'
+            echo '```'
+            sha256sum python/dist/*
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Store exact tested artifacts for manual owner review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: python-dist-${{ github.run_id }}-${{ github.run_attempt }}
+          path: python/dist/*
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 1
+
+  publish:
+    name: Owner-approved PyPI Trusted Publishing
+    needs: build
+    if: ${{ needs.build.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'creatordeskai-prog/verify-live-state' && github.actor == 'creatordeskai-prog' && inputs.owner_ready }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: pypi
+      url: https://pypi.org/project/verifylivestate/
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      # Never checkout or build source in this token-enabled job.
+      - name: Download the single exact same-run artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python-dist-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist
+      - name: Revalidate protection, unchanged tag and exact artifact hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          APPROVED_TAG: ${{ inputs.release_tag }}
+          TAG_OBJECT: ${{ needs.build.outputs.tag_object }}
+          WHEEL_SHA: ${{ needs.build.outputs.wheel_sha256 }}
+          SDIST_SHA: ${{ needs.build.outputs.sdist_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$APPROVED_TAG" = "python-v$VERSION"
+          [[ "$TAG_OBJECT" =~ ^[a-f0-9]{40}$ && "$WHEEL_SHA" =~ ^[a-f0-9]{64}$ && "$SDIST_SHA" =~ ^[a-f0-9]{64}$ ]]
+          # Read-only checks before OIDC action: no source scripts or execution of artifacts.
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$APPROVED_TAG" > "$RUNNER_TEMP/tag.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/pypi" > "$RUNNER_TEMP/env.json"
+          gh api "repos/$GITHUB_REPOSITORY/environments/pypi/deployment-branch-policies" > "$RUNNER_TEMP/policy.json"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          def reject_unless(ok):
+              if not ok:
+                  raise SystemExit("Release protection, tag or artifact digest mismatch.")
+          tag = json.loads((root / "tag.json").read_text())
+          reject_unless(tag["object"]["type"] == "tag" and tag["object"]["sha"] == os.environ["TAG_OBJECT"])
+          env = json.loads((root / "env.json").read_text())
+          policy = json.loads((root / "policy.json").read_text())
+          rules = [r for r in env.get("protection_rules", []) if r.get("type") == "required_reviewers"]
+          reject_unless(env.get("name") == "pypi" and len(rules) == 1 and len(rules[0].get("reviewers", [])) == 1
+              and rules[0]["reviewers"][0].get("type") == "User"
+              and rules[0]["reviewers"][0].get("reviewer", {}).get("login") == "creatordeskai-prog")
+          reject_unless(env.get("deployment_branch_policy") == {"protected_branches": False, "custom_branch_policies": True}
+              and policy.get("total_count") == 1 and len(policy.get("branch_policies", [])) == 1
+              and policy["branch_policies"][0].get("name") == "main" and policy["branch_policies"][0].get("type") == "branch")
+          version = os.environ["VERSION"]
+          expected = {f"verifylivestate-{version}-py3-none-any.whl": os.environ["WHEEL_SHA"],
+                      f"verifylivestate-{version}.tar.gz": os.environ["SDIST_SHA"]}
+          dist = pathlib.Path("dist")
+          reject_unless({p.name for p in dist.iterdir()} == set(expected))
+          for name, sha in expected.items():
+              path = dist / name
+              reject_unless(path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() == sha)
+          PY
+          test "$(curl -q -sS --max-time 20 -o /dev/null -w '%{http_code}' https://pypi.org/pypi/verifylivestate/json)" = '404'
+      # This step does not work until the actual verified owner configures the pending publisher in PyPI.
+      - name: Publish exact reviewed distributions using PyPI OIDC
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          attestations: true
+          skip-existing: false

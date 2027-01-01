@@ -1,0 +1,30 @@
+name: Verify Raycast and Postman examples offline
+on:
+  pull_request:
+    paths:
+      - 'examples/raycast/**'
+      - 'examples/postman/**'
+      - '.github/workflows/test-raycast-postman-offline.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'examples/raycast/**'
+      - 'examples/postman/**'
+      - '.github/workflows/test-raycast-postman-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Offline core fixtures and project structure
+        run: node --test examples/raycast/test/core.test.mjs examples/raycast/test/project.test.mjs examples/postman/validate-collection.test.mjs
+      - name: Validation limits
+        run: echo "Local structural contract only; no live API calls, native Raycast testing, or Postman platform import or secret scan."

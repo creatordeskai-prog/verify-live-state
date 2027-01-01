@@ -1,0 +1,92 @@
+{
+  "info": {
+    "name": "Verify Live State — Public Evidence Checks",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json",
+    "description": "Official Creator Desk AI examples for one anonymous public REST check. Manually send one request at a time; free quota applies. HTTP 200 alone does not prove PASS. No private data, keys, tokens, environment variables, payment, automation, examples with actual credentials, or paid MCP. Stop on HTTP 402/429. Do not use collection runner or monitors. Docs: https://verifylivestate.com/verify-live-state/developers/."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "Positive public JSON string",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://verifylivestate.com/integrations/chatgpt/openapi.json\",\n  \"phase\": \"final\",\n  \"checks\": [\n    {\n      \"type\": \"url_status\",\n      \"expected\": 200\n    },\n    {\n      \"type\": \"json_path_equals\",\n      \"target\": \"/info/version\",\n      \"expected\": \"1.0.0\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://api.creatordeskai.com/v1/verify-live-state",
+          "protocol": "https",
+          "host": [
+            "api",
+            "creatordeskai",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "verify-live-state"
+          ]
+        },
+        "description": "Expected overall PASS only while this owned public reference version remains 1.0.0."
+      },
+      "response": []
+    },
+    {
+      "name": "Negative public JSON string",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_url\": \"https://verifylivestate.com/integrations/chatgpt/openapi.json\",\n  \"phase\": \"final\",\n  \"checks\": [\n    {\n      \"type\": \"url_status\",\n      \"expected\": 200\n    },\n    {\n      \"type\": \"json_path_equals\",\n      \"target\": \"/info/version\",\n      \"expected\": \"0.0.0-negative-test\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://api.creatordeskai.com/v1/verify-live-state",
+          "protocol": "https",
+          "host": [
+            "api",
+            "creatordeskai",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "verify-live-state"
+          ]
+        },
+        "description": "Deliberate wrong-value control; expect HTTP 200 plus FAIL, not a modified target or a payment."
+      },
+      "response": []
+    }
+  ]
+}

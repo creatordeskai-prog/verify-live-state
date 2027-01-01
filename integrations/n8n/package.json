@@ -8,14 +8,19 @@
     "verify-live-state"
   ],
   "license": "MIT",
-  "author": { "name": "Creator Desk AI", "email": "hello@creatordeskai.com" },
+  "author": {
+    "name": "Creator Desk AI",
+    "email": "hello@creatordeskai.com"
+  },
   "homepage": "https://verifylivestate.com/",
   "repository": {
     "type": "git",
     "url": "https://github.com/creatordeskai-prog/verify-live-state.git",
     "directory": "integrations/n8n"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "n8n-node build",
     "dev": "n8n-node dev",
@@ -25,12 +30,16 @@
     "n8nNodesApiVersion": 1,
     "strict": true,
     "credentials": [],
-    "nodes": ["dist/nodes/VerifyLiveState/VerifyLiveState.node.js"]
+    "nodes": [
+      "dist/nodes/VerifyLiveState/VerifyLiveState.node.js"
+    ]
   },
-  "peerDependencies": { "n8n-workflow": "*" },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
   "devDependencies": {
     "@n8n/node-cli": "1.7.5",
     "n8n-workflow": "2.50.16",
-    "typescript": "^5.9.0"
+    "typescript": "5.9.3"
   }
 }

@@ -1,0 +1,6 @@
+[
+  {
+    "command": "verify",
+    "description": "Check exact public text or JSON string (address this bot)"
+  }
+]

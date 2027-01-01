@@ -1,0 +1,33 @@
+{
+  "name": "verify-live-state",
+  "title": "Verify Live State",
+  "description": "Check exact public website text or a public JSON string and inspect a scoped receipt.",
+  "icon": "command-icon.png",
+  "author": "creatordeskai-prog",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "verify",
+      "title": "Verify Public Evidence",
+      "description": "Run an explicit free public HTTPS evidence check",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.83.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "test": "node --test test/core.test.mjs"
+  }
+}

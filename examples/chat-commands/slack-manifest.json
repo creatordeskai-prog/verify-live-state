@@ -1,0 +1,32 @@
+{
+  "display_information": {
+    "name": "Verify Live State",
+    "description": "Check exact public evidence before saying done."
+  },
+  "features": {
+    "slash_commands": [
+      {
+        "command": "/verify",
+        "url": "https://example.invalid/slack/verify",
+        "description": "Verify exact public text or JSON string",
+        "usage_hint": "<public HTTPS URL> text <words>",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": []
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

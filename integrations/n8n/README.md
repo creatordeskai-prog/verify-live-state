@@ -2,6 +2,12 @@
 
 Made by Creator Desk AI, the service maintainer. This AI-assisted candidate is unpublished. It calls the existing public Verify REST API exactly once per input item, only when the user runs the node. The output is the API's reported scoped verdict and receipt reference, not independent validation of the receipt signature or proof of other work.
 
+## Try Verify Live State directly
+- [Standalone free checker](https://verifylivestate.com/verify/check/): run a public check in your browser.
+- [Separate $10 prepaid REST-only key](https://verifylivestate.com/verify-live-state/developers/#prepaid-key): 1,500 REST checks for $10 one-time; not required for the standalone checker and not supported by this integration or MCP.
+
+This integration uses the anonymous free REST baseline only. It does not accept the prepaid key, initiate purchases, or fall back to a paid request.
+
 ## Configure
 - Public HTTPS URL: final public address such as `https://example.com/`. No query, fragment, embedded credentials or private information.
 - Text Contains: `Example Domain` to check a literal independently known text expectation.

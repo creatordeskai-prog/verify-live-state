@@ -1,0 +1,20 @@
+{
+  "name": "verify",
+  "description": "Verify explicit public page text or a JSON string",
+  "type": 1,
+  "integration_types": [
+    0
+  ],
+  "contexts": [
+    0
+  ],
+  "options": [
+    {
+      "name": "check",
+      "description": "Public HTTPS URL then text or json and expected value",
+      "type": 3,
+      "required": true,
+      "max_length": 4096
+    }
+  ]
+}

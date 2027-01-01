@@ -1,0 +1,51 @@
+name: Verify Python CLI Docker (offline)
+on:
+  pull_request:
+    paths:
+      - 'python/**'
+      - '.github/workflows/test-python-docker.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'python/**'
+      - '.github/workflows/test-python-docker.yml'
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and validate exactly one wheel
+        run: |
+          python -m pip install build twine
+          python -m build --wheel --outdir python/docker/dist python
+          test "$(find python/docker/dist -type f -name '*.whl' | wc -l)" -eq 1
+          python -m twine check python/docker/dist/*.whl
+          sha256sum python/docker/dist/*.whl
+      - name: Build local image only
+        run: |
+          docker build --tag verifylivestate:ci python/docker
+          docker image inspect verifylivestate:ci --format '{{.Id}}'
+      - name: Check non-root, no credentials and offline entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect verifylivestate:ci --format '{{.Config.User}}')" = '65532:65532'
+          opts=(--rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges)
+          docker run "${opts[@]}" verifylivestate:ci --help
+          docker run "${opts[@]}" verifylivestate:ci --version
+          docker run "${opts[@]}" --entrypoint python verifylivestate:ci -c 'import os; assert os.getuid()==65532 and os.getgid()==65532 and "VLS_API_KEY" not in os.environ'
+          set +e
+          result="$(docker run "${opts[@]}" verifylivestate:ci text https://127.0.0.1/ --expected marker)"
+          code=$?
+          set -e
+          test "$code" -eq 2
+          printf '%s\n' "$result" | python -c 'import sys,json; a=json.load(sys.stdin); assert a["verdict"]=="HALT_AND_RECHECK" and a["receipt_id"] is None'
+      # Deliberately no registry login, push, release, artifact upload or live API check.

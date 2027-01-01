@@ -13,6 +13,9 @@ license-files = ["LICENSE"]
 authors = [{name = "Creator Desk AI"}]
 dependencies = []
 
+[project.scripts]
+verifylivestate = "verifylivestate.cli:main"
+
 [project.optional-dependencies]
 langchain = ["langchain-core>=1,<2", "pydantic>=2,<3"]
 crewai = ["crewai>=1,<2", "pydantic>=2,<3"]

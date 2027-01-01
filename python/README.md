@@ -77,3 +77,30 @@ Both examples call the actual tool directly, without an LLM/provider key, and ma
 Product: https://verifylivestate.com/  
 No-install checker: https://verifylivestate.com/verify/check/  
 Developer installation: https://verifylivestate.com/install/
+
+## Command-line verification (source candidate)
+
+After installing the reviewed local package, run one explicit check:
+
+```sh
+verifylivestate text https://example.com/ --expected 'Example Domain'
+verifylivestate json "$APPROVED_PUBLIC_RELEASE_URL" --pointer /release --expected-json "$APPROVED_RELEASE_JSON"
+```
+
+For the JSON command, set the approved public release URL and independently known JSON scalar **before** checking. A scalar string must include JSON quotation marks, e.g. `'"approved-release-id"'`; Boolean and number values remain typed. `python -m verifylivestate` has the same commands. There is no automatic execution on install, no network during help/version, no payment or retry.
+
+The CLI prints scoped receipt JSON to stdout. Exit codes: **0** PASS; **1** FAIL; **2** invalid arguments/input or missing key configuration; **3** HALT_AND_RECHECK or no usable response. Parse errors go to stderr. A key is used only after the explicit global `--use-env-key` option (before the subcommand) with a securely configured `VLS_API_KEY`; one accepted prepaid call may consume a check. Do not put secrets in command arguments, targets or expected values. No key is accepted as a command-line value.
+
+### Docker candidate (not published on Docker Hub)
+
+Build from this reviewed checkout with an isolated build context containing only the generated wheel, Dockerfile and ignore file. Do not put sensitive files in that directory.
+
+```sh
+python -m build --wheel --outdir python/docker/dist python
+docker build -t verifylivestate:local python/docker
+docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges verifylivestate:local --help
+# Explicit anonymous public call (one free check):
+docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges verifylivestate:local text https://example.com/ --expected 'Example Domain'
+```
+
+Runtime uses a pinned official Python slim base and a non-root UID/GID. No automatic server, background polling, hosted compute service or published image is created. The build installs the local wheel without dependency resolution/network. If you explicitly use the REST key with a container, pass the preconfigured variable as `--env VLS_API_KEY` and the CLI flag `--use-env-key`; Docker daemon administrators can inspect container environments, so use authenticated checks only in a trusted local runtime. Keys must never be built into the image or command arguments. The [Homebrew formula template](https://github.com/creatordeskai-prog/verify-live-state/blob/main/packaging/homebrew/README.md) is also unpublished pending immutable release artifacts and verified installation.

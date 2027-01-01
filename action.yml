@@ -1,5 +1,5 @@
 name: Verify Live State
-description: Verify a public HTTPS target before completing a deployment.
+description: Verify explicit public HTTPS or JSON evidence after deployment before reporting completion.
 inputs:
   target_url:
     description: Public HTTPS URL

@@ -1,0 +1,36 @@
+{
+  "name": "n8n-nodes-verify-live-state",
+  "version": "0.1.0",
+  "description": "Check explicit public HTTPS text or JSON evidence with Verify Live State",
+  "keywords": [
+    "n8n-community-node-package",
+    "verification",
+    "verify-live-state"
+  ],
+  "license": "MIT",
+  "author": { "name": "Creator Desk AI", "email": "hello@creatordeskai.com" },
+  "homepage": "https://verifylivestate.com/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/creatordeskai-prog/verify-live-state.git",
+    "directory": "integrations/n8n"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [],
+    "nodes": ["dist/nodes/VerifyLiveState/VerifyLiveState.node.js"]
+  },
+  "peerDependencies": { "n8n-workflow": "*" },
+  "devDependencies": {
+    "@n8n/node-cli": "1.7.5",
+    "n8n-workflow": "2.50.16",
+    "typescript": "^5.9.0"
+  }
+}

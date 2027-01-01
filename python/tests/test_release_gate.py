@@ -14,7 +14,7 @@ g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
 SHA = "a" * 40
 INPUT = dict(repo=g.REPO, actor=g.OWNER, event="workflow_dispatch", ref="refs/heads/main",
-             attempt="1", sha=SHA, release_commit=SHA, release_tag="python-v0.1.0", owner_ready="true",
+             attempt="1", sha=SHA, release_commit=SHA, release_tag="python-v0.1.0", ruleset_id="42", owner_ready="true",
              metadata={"project":{"name":g.PROJECT,"version":"0.1.0"}},
              readme="python -m pip install verifylivestate==0.1.0")
 ENV = {"name":"pypi","protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User","reviewer":{"login":g.OWNER}}]}],
@@ -28,7 +28,7 @@ class GateTests(unittest.TestCase):
 
     def test_wrong_event_repo_actor_ref_attempt_approval_commit_tag_and_readme(self):
         invalid = {"repo":"someone/else","actor":"other","event":"push","ref":"refs/heads/feature",
-                   "attempt":"2","owner_ready":"false","sha":"b"*40,"release_commit":"HEAD","release_tag":"python-v9.0.0",
+                   "attempt":"2","owner_ready":"false","ruleset_id":"../bad","sha":"b"*40,"release_commit":"HEAD","release_tag":"python-v9.0.0",
                    "readme":"It is not yet published on PyPI."}
         for field, value in invalid.items():
             with self.subTest(field=field), self.assertRaises(g.GateError):
@@ -48,6 +48,24 @@ class GateTests(unittest.TestCase):
         e["protection_rules"][0]["reviewers"].append({"type":"User","reviewer":{"login":"other"}})
         with self.assertRaises(g.GateError):
             g.owner_environment(e,POLICIES)
+
+    def test_visible_protected_tag_rule_and_hidden_bypass_boundary(self):
+        rule = {"id":42,"target":"tag","source_type":"Repository","source":g.REPO,
+                "enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/python-v*"],"exclude":[]}},
+                "rules":[{"type":"update"},{"type":"deletion"}]}
+        # Read-only response legitimately omits bypass_actors; owner readiness is separately required.
+        g.protected_tag_rule(rule,"42")
+        g.protected_tag_rule({**rule,"bypass_actors":[]},"42")
+        for changed in (
+            {**rule,"enforcement":"disabled"}, {**rule,"target":"branch"},
+            {**rule,"conditions":{"ref_name":{"include":["refs/tags/python-v*"],"exclude":["refs/tags/python-v0.1.0"]}}},
+            {**rule,"rules":[{"type":"update"}]},
+            {**rule,"rules":[{"type":"update"},{"type":"deletion"},{"type":"creation"}]},
+            {**rule,"bypass_actors":[{"actor_type":"RepositoryRole"}]},
+            {**rule,"id":7},
+        ):
+            with self.assertRaises(g.GateError):
+                g.protected_tag_rule(changed,"42")
 
     def test_wrong_metadata_and_old_readme(self):
         for md in [{"project":{"name":"other","version":"0.1.0"}},{"project":{"name":g.PROJECT,"version":"0.1.0rc1"}}]:

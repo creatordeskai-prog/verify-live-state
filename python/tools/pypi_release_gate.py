@@ -25,11 +25,12 @@ def require(ok: bool, message: str) -> None:
         raise GateError(message)
 
 
-def release_inputs(*, repo, actor, event, ref, attempt, sha, release_commit, release_tag, owner_ready, metadata, readme):
+def release_inputs(*, repo, actor, event, ref, attempt, sha, release_commit, release_tag, ruleset_id, owner_ready, metadata, readme):
     require(repo == REPO and actor == OWNER and event == "workflow_dispatch"
             and ref == "refs/heads/main" and attempt == "1",
             "Run once from the reviewed main branch, by the repository owner.")
-    require(owner_ready == "true", "Owner must confirm verified PyPI account, 2FA and pending publisher.")
+    require(owner_ready == "true", "Owner must confirm PyPI readiness, environment/admin and tag bypass protections.")
+    require(bool(re.fullmatch(r"[1-9]\d{0,18}", ruleset_id)), "Provide the reviewed tag ruleset ID.")
     require(bool(re.fullmatch(r"[a-f0-9]{40}", release_commit)) and sha == release_commit,
             "Approved commit must be the exact dispatch main commit.")
     name, version = metadata["project"]["name"], metadata["project"]["version"]
@@ -55,6 +56,24 @@ def owner_environment(env, policies):
     require(policies.get("total_count") == 1 and len(rows) == 1
             and rows[0].get("name") == "main" and rows[0].get("type") == "branch",
             "pypi environment must allow only the main branch.")
+
+
+def protected_tag_rule(rule, ruleset_id: str):
+    require(bool(re.fullmatch(r"[1-9]\d{0,18}", ruleset_id))
+            and str(rule.get("id")) == ruleset_id
+            and rule.get("target") == "tag" and rule.get("source_type") == "Repository"
+            and rule.get("source") == REPO and rule.get("enforcement") == "active",
+            "Expected an active repository tag ruleset.")
+    ref = rule.get("conditions", {}).get("ref_name", {})
+    require(ref.get("include") == ["refs/tags/python-v*"] and ref.get("exclude") == [],
+            "Tag rule must target python-v* with no exclusions.")
+    types = {r.get("type") for r in rule.get("rules", [])}
+    require({"update", "deletion"} <= types and "creation" not in types,
+            "Tag rule must prohibit updates/deletions without blocking creation.")
+    # GitHub omits bypass_actors unless caller can write rulesets. Never add that
+    # administration permission. Owner must check the UI's empty bypass list.
+    if "bypass_actors" in rule:
+        require(rule["bypass_actors"] == [], "Tag rule must have no bypass actors.")
 
 
 def tag_at_checkout(tag: str, commit: str, repo: Path) -> str:
@@ -105,15 +124,17 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--environment", type=Path)
     parser.add_argument("--branch-policies", type=Path)
+    parser.add_argument("--tag-ruleset", type=Path)
     parser.add_argument("--version")
     args = parser.parse_args()
     if args.mode == "prepare":
         version = release_inputs(repo=os.environ["GITHUB_REPOSITORY"], actor=os.environ["GITHUB_ACTOR"],
             event=os.environ["GITHUB_EVENT_NAME"], ref=os.environ["GITHUB_REF"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
             sha=os.environ["GITHUB_SHA"], release_commit=os.environ["APPROVED_COMMIT"], release_tag=os.environ["APPROVED_TAG"],
-            owner_ready=os.environ["OWNER_READY"], metadata=tomllib.loads((args.root / "python/pyproject.toml").read_text()),
+            ruleset_id=os.environ["APPROVED_RULESET_ID"], owner_ready=os.environ["OWNER_READY"], metadata=tomllib.loads((args.root / "python/pyproject.toml").read_text()),
             readme=(args.root / "python/README.md").read_text())
         owner_environment(json.loads(args.environment.read_text()), json.loads(args.branch_policies.read_text()))
+        protected_tag_rule(json.loads(args.tag_ruleset.read_text()), os.environ["APPROVED_RULESET_ID"])
         obj = tag_at_checkout(os.environ["APPROVED_TAG"], os.environ["APPROVED_COMMIT"], args.root)
         outputs = {"version": version, "tag_object": obj}
     else:

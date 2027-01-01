@@ -1,0 +1,20 @@
+{
+  "n8n": "2.50.22",
+  "n8n_workflow_types": "2.50.16",
+  "negative": {
+    "exit": 1,
+    "expected_error": "Enter a public HTTPS URL without query or fragment.",
+    "observed": true
+  },
+  "positive": {
+    "exit": 0,
+    "verdict": "PASS",
+    "receipt_id": "vls_bb791ac82cea5614aa2f70ed067662d3",
+    "checked_at_utc": "2027-01-01T05:17:36.516Z",
+    "target_url": "https://example.com/",
+    "expected": "Example Domain",
+    "anonymous": true,
+    "payment_attempted": false
+  },
+  "scope": "Local inactive manually executed fixture only; API-reported receipt, not independently verified signature; no cloud-hosted test."
+}

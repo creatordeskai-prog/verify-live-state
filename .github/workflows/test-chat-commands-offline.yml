@@ -1,0 +1,21 @@
+name: Verify chat commands (offline loopback)
+on:
+  pull_request:
+    paths:
+      - 'examples/chat-commands/**'
+      - '.github/workflows/test-chat-commands-offline.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test examples/chat-commands/*.test.mjs
+      # Loopback and injected synthetic fetch only. No registration, tokens, callbacks or deployment.

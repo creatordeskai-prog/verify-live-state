@@ -1,0 +1,35 @@
+name: Verify automation integrations (offline)
+on:
+  pull_request:
+    paths:
+      - 'integrations/**'
+      - '.github/workflows/test-automation-integrations.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/**'
+      - '.github/workflows/test-automation-integrations.yml'
+permissions:
+  contents: read
+jobs:
+  offline-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up exact Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+      - name: Install locked development dependencies (no lifecycle scripts)
+        working-directory: integrations/n8n
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Strict n8n lint, build, and both transport-mocked fixture suites
+        env:
+          npm_config_offline: 'true'
+        run: sh integrations/build-local.sh
+      - name: Confirm generated Pipedream action matches committed source
+        run: git diff --exit-code -- integrations/pipedream/check-public-evidence.mjs
